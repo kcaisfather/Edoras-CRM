@@ -18,6 +18,7 @@ import {
   Megaphone,
   Ticket,
   Trophy,
+  Wallet,
   MessageSquareHeart,
   Snowflake,
   LifeBuoy,
@@ -52,6 +53,7 @@ export type NavTranslationKey =
   | "flashcardPool"
   | "individualCampaignCodes"
   | "individualChannelReport"
+  | "individualWebPayments"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -141,6 +143,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/individual/campaign-codes", icon: Ticket, translationKey: "individualCampaignCodes", adminOnly: true },
       { href: "/individual/channel-report", icon: Megaphone, translationKey: "individualChannelReport", adminOnly: true },
+      // AI Koç web ödemeleri (Edoras 420): ödeyenin kişisel verisi + tutar + iade işareti → yalnız ADMIN.
+      { href: "/individual/web-payments", icon: Wallet, translationKey: "individualWebPayments", adminOnly: true },
     ],
   },
   {

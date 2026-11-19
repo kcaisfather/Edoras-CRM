@@ -24,7 +24,7 @@
   "unknownName": "Adı bulunamadı",
   "guard": {
     "title": "Yalnız yöneticiler",
-    "adminRequired": "Bireysel kayıt kanalları (kampanya kodları ve kanal raporu) yalnız yönetici (ADMIN) hesaplarına açıktır.",
+    "adminRequired": "Bireysel bölümü (kampanya kodları, kanal raporu ve web ödemeleri) yalnız yönetici (ADMIN) hesaplarına açıktır.",
     "back": "Ana sayfaya dön"
   },
   "campaignCodes": {
@@ -94,5 +94,67 @@
     },
     "range": "{from} – {to}",
     "migrationNote": "Panel veritabanı güncellemesi (migration 418) uygulanmadan bu rapor açılmaz."
+  },
+  "webPayments": {
+    "title": "Web Ödemeleri",
+    "description": "AI Koç'un uygulama dışındaki ödeme sayfasından alınan ödemeler (ödenen ve iade edilen). E-arşiv faturasını muhasebeci keser; dosyayı buradan alın.",
+    "filtersLabel": "Durum süzgeci",
+    "filters": {
+      "all": "Tümü",
+      "granted": "Hak verildi",
+      "needs_refund": "İade gerekir",
+      "refunded": "İade edildi"
+    },
+    "summary": "{count} ödeme · KDV dahil {amount} · çekilen {paid}",
+    "needsRefundNote": "{count} ödemede para çekildi ama AI Koç hakkı verilemedi. Parayı PayTR panelinden iade edip satırı \"İade edildi\" işaretleyin.",
+    "empty": "Bu ayda bu durumda ödeme yok.",
+    "notInstalledTitle": "Web ödemeleri henüz kurulmadı",
+    "notInstalled": "Panel veritabanı güncellemesi (migration 420) uygulanınca ödemeler burada listelenir.",
+    "tableLabel": "AI Koç web ödemeleri",
+    "cols": {
+      "paidAt": "Ödeme tarihi",
+      "orderId": "Sipariş no",
+      "payer": "Ödeyen",
+      "student": "Öğrenci",
+      "product": "Ürün",
+      "amount": "Tutar (KDV dahil)",
+      "paidTotal": "Çekilen",
+      "period": "Dönem",
+      "status": "Durum",
+      "actions": "İşlem"
+    },
+    "accountDeleted": "Hesap silinmiş",
+    "paidTotalDiffers": "Çekilen tutar fiyattan farklı",
+    "noPeriod": "—",
+    "states": {
+      "granted": "Hak verildi",
+      "needs_refund": "İade gerekir",
+      "refunded": "İade edildi"
+    },
+    "outcomes": {
+      "store_conflict": "Mağaza aboneliği açıkken ödendi",
+      "account_gone": "Ödeme anında hesap silinmişti",
+      "amount_mismatch": "Çekilen tutar fiyattan az",
+      "unknown": "Sonuç yazılmamış; kontrol edin"
+    },
+    "refundedOn": "{date} · {by}",
+    "markRefunded": "İade edildi olarak işaretle",
+    "export": "Excel'e aktar",
+    "exporting": "Hazırlanıyor…",
+    "exported": "Dosya indirildi.",
+    "exportFailed": "Dosya indirilemedi.",
+    "exportNote": "Dosya ekrandaki ay ve durum süzgeciyle iner: bir ödeme bir satır; net tutar ve KDV, KDV dahil fiyattan satış anındaki oranla ayrılır.",
+    "refund": {
+      "title": "İade edildi olarak işaretlensin mi?",
+      "order": "Sipariş {orderId} · {payer} · {amount}",
+      "manual": "İadenin kendisi burada yapılmaz: parayı önce PayTR panelinden elle iade edin.",
+      "closesPeriod": "İşaretlediğiniz anda öğrencinin ({student}) AI Koç dönemi kapanır ve erişimi hemen biter. Bu işlem geri alınamaz.",
+      "noPeriod": "Bu ödemede AI Koç hakkı verilmemişti; işaret öğrencinin erişimini değiştirmez.",
+      "otherPayments": "Bu döneme bağlı {count} ödeme daha var (süre uzatmaları). Dönem tümüyle kapandığı için onların süresi de biter; gerekiyorsa onları da PayTR'den iade edip burada işaretleyin.",
+      "noOtherPayments": "Bu döneme bağlı başka ödeme yok.",
+      "confirmManual": "Parayı PayTR panelinden iade ettim",
+      "confirm": "İade edildi olarak işaretle",
+      "unknownStudent": "adı bulunamadı"
+    }
   }
 }

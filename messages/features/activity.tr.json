@@ -165,7 +165,8 @@
       "kca_contact": "Network kişisi",
       "question": "Havuz sorusu",
       "flashcard_deck": "Bilgi kartı destesi",
-      "campaign_code": "Kampanya kodu"
+      "campaign_code": "Kampanya kodu",
+      "web_payment": "AI Koç web ödemesi"
     },
     "actions": {
       "DEMO_CREATED": "Demo kurum açıldı",
@@ -186,6 +187,7 @@
       "CAMPAIGN_CODE_CREATED": "Kampanya kodu oluşturuldu",
       "CAMPAIGN_CODE_DISABLED": "Kampanya kodu kapatıldı",
       "CAMPAIGN_CODE_ENABLED": "Kampanya kodu yeniden açıldı",
+      "WEB_PAYMENT_REFUND_MARKED": "AI Koç web ödemesi iade edildi olarak işaretlendi",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",
       "TEACHER_MESSAGING_SCOPE_CHANGED": "Öğretmenin velilerle mesajlaşma yetkisi değişti",
       "EDORAS_ADMIN_EMAIL_CHANGED": "Kurum yöneticisinin giriş e-postası değişti",
@@ -331,7 +333,8 @@
       "meetingId": "Toplantı",
       "shared": "Ekiple paylaşılan",
       "ai": "AI işlesin",
-      "done": "İşlendi"
+      "done": "İşlendi",
+      "accessClosed": "AI Koç erişimi kapandı"
     }
   }
 }

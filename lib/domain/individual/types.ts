@@ -1,6 +1,7 @@
 /** Bireysel (B2C) uçlarının yanıt şekilleri — istemci ve sunucu ortak (saf tip). */
 import type { CampaignCodeStatus, CampaignOwnerType, ReferralSource } from "./campaign-codes";
 import type { ChannelReferralItem, DayRange, HeardFromItem } from "./channel-report";
+import type { ListedPaymentStatus, SettleOutcome, WebPaymentFilter, WebPaymentState } from "./web-payments";
 
 /** GET /api/individual/campaign-codes satırı (en yeni üstte). */
 export interface CampaignCode {
@@ -28,4 +29,42 @@ export interface ChannelReport {
   referralTotal: number;
   heardFrom: HeardFromItem[];
   heardFromTotal: number;
+}
+
+/** GET /api/individual/web-payments satırı — AI Koç web ödemesi (Edoras 420 `individual_web_payments`; ödenmiş / iade). */
+export interface WebPayment {
+  /** PayTR sipariş numarası (`provider_order_id`). */
+  orderId: string;
+  paidAt: string;
+  /** Ödeyen (veli ya da öğrencinin kendisi; OD13). Yalnız ADMIN görür. */
+  payer: { name: string; email: string; phone: string; city: string; district: string };
+  /** Hesap silinmiş (`user_id` boş): kayıt yasal saklama için kalır, öğrenci bağı kopar. */
+  accountDeleted: boolean;
+  /** Edoras `students.full_name`; hesap silinmişse ya da öğrenci satırı yoksa null. */
+  studentName: string | null;
+  productId: string;
+  months: number;
+  /** KDV DAHİL satış fiyatı, kuruş. */
+  amountKurus: number;
+  /** Sağlayıcının bildirdiği, müşteriden fiilen çekilen tutar (kuruş). */
+  paidTotalKurus: number | null;
+  vatRatePercent: number;
+  status: ListedPaymentStatus;
+  settleOutcome: SettleOutcome | null;
+  state: WebPaymentState;
+  periodStart: string | null;
+  periodEnd: string | null;
+  /** Ödeme bir AI Koç dönemine bağlı mı (hak verildiyse evet). */
+  hasPeriod: boolean;
+  /** Aynı döneme bağlı, iade edilmemiş DİĞER ödeme sayısı: iade işareti dönemi kapatınca onlar da etkilenir. */
+  otherPaidOnPeriod: number;
+  refundedAt: string | null;
+  refundedBy: string | null;
+}
+
+/** GET /api/individual/web-payments?month=YYYY-MM — ayın bütün ödenmiş / iade satırları (durum süzgeci istemcide). */
+export interface WebPaymentList {
+  month: string;
+  items: WebPayment[];
+  counts: Record<WebPaymentFilter, number>;
 }

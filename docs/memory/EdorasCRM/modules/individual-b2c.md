@@ -1,4 +1,4 @@
-# Bireysel (B2C) — Kampanya kodları + Kanal raporu
+# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri
 
 B2C görev 93'ün CRM tarafı (19.11 grill KA4 / KA8 / KA12). Menüde **Bireysel** grubu, yalnız ADMIN. Panel tarafı: YKS
 deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, migration `418_class_join_codes_and_referrals.sql`.
@@ -34,9 +34,40 @@ deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, 
   gelir payı hesaplanmaz (KA4). Önce yeni tablo okunur: 418 yoksa anlaşılır 503 gelir.
 - Saf toplama `lib/domain/individual/channel-report.ts` (testli); uç `GET /api/individual/channel-report?from&to`.
 
+## Web ödemeleri (`/individual/web-payments`)
+
+AI Koç'un uygulama dışı ödeme sayfasından (PayTR) gelen ödemeler — B2C ödeme grill'i OD4 (muhasebe listesi) + V5 (iade).
+Panel tarafı: YKS `supabase/migrations/420_individual_web_payments.sql`, kurallar `lib/individual-billing.ts`.
+
+> ⚠️ **2026-11-19: kodlandı, commit'siz** (dal `b2c-kampanya-kodlari`). **Panel migration 420 canlıya UYGULANMADI** → tablo /
+> fonksiyon yok: PGRST205 / PGRST202 / 42P01 / 42883 → 503 CONFIG_MISSING → ekranda "Web ödemeleri henüz kurulmadı" kutusu
+> (çökmez). Yayın sırası: panel 416 → 417 → 418 → 420 → CRM push.
+
+- **Liste:** seçili ayın (ödenme anının İstanbul ayı, `?month=YYYY-MM`, varsayılan bu ay; Maliyet'in ay seçicisi
+  `MonthPicker` — `@/features/costs`) `status in ('paid','refunded')` satırları, en yeni ödeme üstte. Durum süzgeci
+  (`?state=all|granted|needs_refund|refunded`) istemcide, sayılar sekmede. Sütunlar: ödeme tarihi, sipariş no, ödeyen (ad,
+  e-posta, telefon, il / ilçe), öğrenci (`students.full_name`, `user_id` boşsa "Hesap silinmiş"), ürün, KDV dahil tutar,
+  çekilen tutar (fiyattan farklıysa sarı), dönem, durum.
+- **Durum:** `refunded` → İade edildi; `settle_outcome` `started / extended / replaced_gift` → Hak verildi; `store_conflict /
+  account_gone / amount_mismatch` (ve boş / bilinmeyen sonuç) → **İade gerekir** (kırmızı rozet + neden; ayda varsa üstte uyarı).
+- **Sorgu sayısı satırdan bağımsız:** ödemeler (420 `paid_idx` kısmi indeksi) + öğrenci adları (200'erli `in`) + aynı döneme
+  bağlı ödemeler (200'erli, `user_id` indeksiyle — `subscription_id`'de indeks yok; zincir aynı kişinin ödemeleridir).
+- **Muhasebe dosyası (Excel):** `GET /api/individual/web-payments/export?month&state` → Excel TR CSV (`;` + BOM, `toCsv`),
+  ekrandaki süzgeçle; bir ödeme bir satır: tarih, sipariş no, ödeyen ad / e-posta / telefon (boşluklu, baştaki 0 kalsın) /
+  il / ilçe, ürün, KDV dahil, KDV oranı, net, KDV, çekilen, durum, iade tarihi. KDV ayrımı KDV dahil fiyattan, satış anındaki
+  oranla: **`splitVatIncluded` panelle BİREBİR** (`lib/domain/individual/web-payments.ts` ↔ panel `lib/individual-billing.ts`;
+  testler aynı örnekler: 35 000 → 29 167 + 5 833, 90 000 → 75 000 + 15 000).
+- **"İade edildi olarak işaretle"** (yalnız `paid` satır): onay penceresi — iade PayTR panelinden ELLE yapılır; işaret
+  öğrencinin AI Koç dönemini HEMEN kapatır; aynı döneme bağlı (süre uzatan) DİĞER ödenmiş ödeme sayısı yazılır (onların da
+  süresi biter); hak verilmemiş satırda "erişim değişmez"; "Parayı PayTR panelinden iade ettim" kutusu işaretlenmeden düğme
+  açılmaz. `POST /api/individual/web-payments/{orderId}/refund` → `individual_refund_web_payment(order, CRM e-postası)` →
+  `{ outcome: refunded | already_refunded | not_paid | unknown_order, accessClosed }`, ekranda Türkçe bildirim
+  (`refundOutcomeMessage`). İşlem kaydı yalnız `refunded`'da: `WEB_PAYMENT_REFUND_MARKED`, tür `web_payment`, etiket = sipariş
+  no, ayrıntı yalnız `accessClosed` (ödeyenin / öğrencinin kişisel verisi yazılmaz). Geri alma yok.
+
 ## Dosyalar
 
-`lib/domain/individual/{campaign-codes,channel-report,schemas,types}.ts` · `lib/server/individual.ts` (+ Edoras erişimi
+`lib/domain/individual/{campaign-codes,channel-report,web-payments,schemas,types}.ts` · `lib/server/individual.ts` (+ Edoras erişimi
 `lib/server/edoras.ts` sonunda) · `app/api/individual/**` · `features/individual/` · `app/individual/**` · metinler
 `messages/features/individual.tr.json` (`individual.*`).
 

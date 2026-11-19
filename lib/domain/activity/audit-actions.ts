@@ -30,6 +30,9 @@ export const AUDIT_ACTIONS = [
   "CAMPAIGN_CODE_CREATED",
   "CAMPAIGN_CODE_DISABLED",
   "CAMPAIGN_CODE_ENABLED",
+  // AI Koç web ödemesi "iade edildi" işaretlendi (Edoras 420 `individual_refund_web_payment`; iade PayTR'de elle): sipariş
+  // numarası + erişim kapandı mı yazılır; ödeyenin adı / e-postası / telefonu yazılmaz.
+  "WEB_PAYMENT_REFUND_MARKED",
   // Edoras mesajlaşma (modül açıkken): kurum anahtarı (anahtar + yeni durum) / öğretmenin "Velilerle mesajlaşma"
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",
@@ -163,6 +166,7 @@ export const AUDIT_ENTITY_TYPES = [
   "question",
   "flashcard_deck",
   "campaign_code",
+  "web_payment",
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

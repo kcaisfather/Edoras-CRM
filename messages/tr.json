@@ -256,7 +256,9 @@
     "individualCampaignCodes": "Kampanya Kodları",
     "individualCampaignCodesDescription": "Ortak ve kanal başına kayıt kodları ve kod başına kayıt sayısı",
     "individualChannelReport": "Kanal Raporu",
-    "individualChannelReportDescription": "Bireysel kayıtları kim getirdi ve \"Nereden duydun?\" dağılımı"
+    "individualChannelReportDescription": "Bireysel kayıtları kim getirdi ve \"Nereden duydun?\" dağılımı",
+    "individualWebPayments": "Web Ödemeleri",
+    "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası ve iade işareti"
   },
   "shell": {
     "infoTip": {

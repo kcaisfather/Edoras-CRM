@@ -11,6 +11,7 @@ export const individualKeys = {
   all: ["individual"] as const,
   campaignCodes: () => [...individualKeys.all, "campaign-codes"] as const,
   channelReport: (from: string, to: string) => [...individualKeys.all, "channel-report", from, to] as const,
+  webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
 };
 
 /** Bireysel ekranları yalnız ADMIN: yetkisiz kullanıcı için istek atılmaz (uçlar da CRM_AGENT'a 403 döner). */
@@ -52,5 +53,17 @@ export function useChannelReport() {
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
+  });
+}
+
+/** AI Koç web ödemeleri: seçili ayın bütün satırları (durum süzgeci istemcide). */
+export function useWebPayments(month: string) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.webPayments(month),
+    queryFn: ({ signal }) => individualApi.webPayments(month, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
   });
 }

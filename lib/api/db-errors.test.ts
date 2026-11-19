@@ -119,6 +119,15 @@ describe("mapDbError", () => {
     );
   });
 
+  it("Edoras web ödemeleri (420) yoksa 503 CONFIG_MISSING — ekran 'henüz kurulmadı' der", () => {
+    for (const code of ["PGRST205", "PGRST202", "42P01", "42883"]) {
+      expect(mapDbError({ code, message: "individual_web_payments / individual_refund_web_payment" })).toMatchObject({
+        status: 503,
+        code: "CONFIG_MISSING",
+      });
+    }
+  });
+
   it("bilinmeyen hata 500", () => {
     expect(mapDbError({ code: "XX000", message: "boom" })).toMatchObject({ status: 500, code: "INTERNAL" });
   });

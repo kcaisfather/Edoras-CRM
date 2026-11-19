@@ -23,3 +23,9 @@ export function useSetCampaignCodeDisabled() {
     onSuccess: invalidate,
   });
 }
+
+/** "İade edildi olarak işaretle": liste (durum + dönem sayıları) yenilenir. */
+export function useMarkWebPaymentRefunded() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({ mutationFn: (orderId: string) => individualApi.markWebPaymentRefunded(orderId), onSuccess: invalidate });
+}

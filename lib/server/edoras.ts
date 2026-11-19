@@ -42,6 +42,7 @@ import {
   type ObjectionRow,
 } from "@/lib/domain/question-pool/objections";
 import { QUESTION_PROGRAMS, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import type { PeriodChainRow, StudentNameRow, WebPaymentRow } from "@/lib/domain/individual/web-payments";
 import type { Compensator } from "./compensation";
 
 /**
@@ -55,7 +56,8 @@ import type { Compensator } from "./compensation";
  * hesapları (giriş e-postası: Auth + `profiles.email`; şifre: Auth; aktiflik: `institution_users.is_active` +
  * `profiles.is_active` — yalnız role='admin' üyeliği olan kullanıcıda, kurallar lib/domain/institutions/edoras-accounts.ts)
  * ve Bireysel (B2C) kampanya kodları (`campaign_codes` ekle / kapat / yeniden aç — Edoras migration 418; kanal raporu
- * `student_referrals` + `student_signup_sources`'u SALT okur, kurallar lib/domain/individual/).
+ * `student_referrals` + `student_signup_sources`'u SALT okur, kurallar lib/domain/individual/) ve AI Koç web ödemeleri
+ * (`individual_web_payments` + `students` ad SALT okuma; tek yazma 420 `individual_refund_web_payment` — "iade edildi").
  */
 
 export interface EdorasInstitution {
@@ -989,4 +991,80 @@ export async function getEdorasCampaignCodesByIds(ids: string[]): Promise<Edoras
     out.push(...((data ?? []) as EdorasCampaignCodeRow[]));
   }
   return out;
+}
+
+// --- Bireysel (B2C): AI Koç web ödemeleri (Edoras migration 420) ---
+//
+// ⚠️ 420 canlıya uygulanmadan `individual_web_payments` ve `individual_refund_web_payment` YOK → PGRST205 / PGRST202
+// (ya da 42P01 / 42883) → CONFIG_MISSING (503); ekran "henüz kurulmadı" der. Okuma: ayın ödenmiş + iade satırları
+// (420 `individual_web_payments_paid_idx` kısmi indeksi), öğrenci adı (`students.user_id`), aynı döneme bağlı ödemeler
+// (`user_id` indeksiyle; `subscription_id` üzerinde indeks yok). Yazma YALNIZ iade fonksiyonu (satırı CRM yazmaz).
+
+// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar).
+const WEB_PAYMENT_COLUMNS =
+  "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by";
+
+/** Ödenmiş + iade edilmiş web ödemeleri, `paid_at` ∈ [start, end), en yeni üstte. */
+export async function listEdorasWebPaymentsPaidBetween(start: string, end: string): Promise<WebPaymentRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<WebPaymentRow>((a, b) =>
+    db
+      .from("individual_web_payments")
+      .select(WEB_PAYMENT_COLUMNS)
+      .in("status", ["paid", "refunded"])
+      .gte("paid_at", start)
+      .lt("paid_at", end)
+      .order("paid_at", { ascending: false })
+      .order("id")
+      .range(a, b)
+  );
+}
+
+/** Hesap kimlikleri → öğrenci adları (`students.user_id`; bir hesabın birden çok satırı olabilir). 200'erli parçalar. */
+export async function getEdorasStudentNamesByUserIds(userIds: string[]): Promise<StudentNameRow[]> {
+  const out: StudentNameRow[] = [];
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < userIds.length; i += 200) {
+    const { data, error } = await db.from("students").select("user_id, full_name").in("user_id", userIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+    out.push(...((data ?? []) as StudentNameRow[]));
+  }
+  return out;
+}
+
+/**
+ * Bu hesapların döneme bağlı, iade edilmemiş web ödemeleri (tüm zamanlar) — aynı `subscription_id`'yi paylaşan ödemeler
+ * aynı kişinindir, bu yüzden `user_id` indeksiyle okunur. 200'erli parçalar.
+ */
+export async function listEdorasPaidWebPaymentChains(userIds: string[]): Promise<PeriodChainRow[]> {
+  const out: PeriodChainRow[] = [];
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < userIds.length; i += 200) {
+    const chunk = userIds.slice(i, i + 200);
+    const rows = await fetchAll<PeriodChainRow>((a, b) =>
+      db
+        .from("individual_web_payments")
+        .select("provider_order_id, subscription_id, status")
+        .in("user_id", chunk)
+        .eq("status", "paid")
+        .not("subscription_id", "is", null)
+        .order("id")
+        .range(a, b)
+    );
+    out.push(...rows);
+  }
+  return out;
+}
+
+/**
+ * "İade edildi" işareti (420 `individual_refund_web_payment`, kilitli): ödeme `refunded` olur, bağlı AI Koç dönemi HEMEN
+ * kapanır. Ham jsonb döner (lib/domain/individual/web-payments.ts → parseRefundResult).
+ */
+export async function refundEdorasWebPayment(orderId: string, actor: string): Promise<unknown> {
+  const { data, error } = await getEdorasAdminClient().rpc("individual_refund_web_payment", {
+    p_order_id: orderId,
+    p_actor: actor,
+  });
+  if (error) throw dbError(error);
+  return data;
 }

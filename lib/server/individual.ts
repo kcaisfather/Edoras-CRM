@@ -13,17 +13,35 @@ import {
   type DayRange,
 } from "@/lib/domain/individual/channel-report";
 import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
-import type { CampaignCode, ChannelReport } from "@/lib/domain/individual/types";
+import type { CampaignCode, ChannelReport, WebPaymentList } from "@/lib/domain/individual/types";
+import {
+  WEB_PAYMENT_EXCEL_HEADER,
+  buildWebPayments,
+  countWebPaymentStates,
+  filterWebPayments,
+  parseRefundResult,
+  studentNameByUser,
+  webPaymentExcelRow,
+  webPaymentExportFilename,
+  webPaymentMonthBounds,
+  type RefundResult,
+  type WebPaymentFilter,
+} from "@/lib/domain/individual/web-payments";
+import type { CsvCell } from "@/lib/utils/csv";
 import { recordAudit } from "./audit";
 import {
   getEdorasCampaignCode,
   getEdorasCampaignCodesByIds,
   getEdorasInstitutionNames,
+  getEdorasStudentNamesByUserIds,
   insertEdorasCampaignCode,
   listEdorasCampaignCodes,
   listEdorasCampaignReferralCodeIds,
+  listEdorasPaidWebPaymentChains,
   listEdorasReferralsBetween,
   listEdorasSignupSourcesBetween,
+  listEdorasWebPaymentsPaidBetween,
+  refundEdorasWebPayment,
   setEdorasCampaignCodeDisabled,
   type EdorasCampaignCodeRow,
 } from "./edoras";
@@ -124,4 +142,59 @@ export async function getChannelReport(range: DayRange): Promise<ChannelReport> 
     heardFrom,
     heardFromTotal: heardFrom.reduce((sum, item) => sum + item.count, 0),
   };
+}
+
+// --- AI Koç web ödemeleri (panel migration 420; OD4 muhasebe listesi, V5 iade işareti) ---
+
+/**
+ * Ayın (İstanbul, ödenme anı) ödenmiş + iade satırları, en yeni üstte. Sorgu sayısı sayfadaki satırdan bağımsız: ödemeler
+ * (1) + öğrenci adları (200'erli) + aynı döneme bağlı ödemeler (200'erli). Durum süzgeci istemcide (sayılar birlikte gelir).
+ */
+export async function listWebPayments(month: string): Promise<WebPaymentList> {
+  const { start, end } = webPaymentMonthBounds(month);
+  const rows = await listEdorasWebPaymentsPaidBetween(start, end);
+  const userIds = [...new Set(rows.map((r) => r.user_id).filter((id): id is string => id !== null))];
+  const periodUserIds = [
+    ...new Set(rows.filter((r) => r.status === "paid" && r.subscription_id && r.user_id).map((r) => r.user_id as string)),
+  ];
+  const [studentRows, chain] = await Promise.all([
+    userIds.length > 0 ? getEdorasStudentNamesByUserIds(userIds) : Promise.resolve([]),
+    periodUserIds.length > 0 ? listEdorasPaidWebPaymentChains(periodUserIds) : Promise.resolve([]),
+  ]);
+  const items = buildWebPayments(rows, studentNameByUser(studentRows), chain);
+  return { month, items, counts: countWebPaymentStates(items) };
+}
+
+/** Muhasebe dosyası (Excel TR CSV): süzülmüş liste, bir ödeme bir satır. */
+export async function buildWebPaymentExport(
+  month: string,
+  filter: WebPaymentFilter
+): Promise<{ filename: string; header: string[]; rows: CsvCell[][] }> {
+  const { items } = await listWebPayments(month);
+  return {
+    filename: webPaymentExportFilename(month, filter),
+    header: [...WEB_PAYMENT_EXCEL_HEADER],
+    rows: filterWebPayments(items, filter).map(webPaymentExcelRow),
+  };
+}
+
+/**
+ * "İade edildi olarak işaretle" (V5). İadenin kendisi PayTR panelinden ELLE yapılır; bu işaret panel fonksiyonuyla ödemeyi
+ * `refunded` yapar ve bağlı AI Koç dönemini HEMEN kapatır. İşlem kaydı yalnız gerçekten işaretlendiyse yazılır; ödeyenin
+ * ve öğrencinin kişisel verisi yazılmaz (yalnız sipariş numarası + erişim kapandı mı).
+ */
+export async function markWebPaymentRefunded(orderId: string, staff: StaffContext): Promise<RefundResult> {
+  const actor = staff.email ?? staff.fullName ?? staff.userId;
+  const result = parseRefundResult(await refundEdorasWebPayment(orderId, actor));
+  if (!result) throw new HttpError(500, "INTERNAL", undefined, "refund:unexpected_result");
+  if (result.outcome === "refunded") {
+    await recordAudit(staff, {
+      action: "WEB_PAYMENT_REFUND_MARKED",
+      entityType: "web_payment",
+      entityId: orderId,
+      entityLabel: orderId,
+      details: { accessClosed: result.accessClosed },
+    });
+  }
+  return result;
 }

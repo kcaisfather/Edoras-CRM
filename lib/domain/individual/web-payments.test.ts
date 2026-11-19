@@ -1,0 +1,295 @@
+import { describe, expect, it } from "vitest";
+import { toCsv } from "@/lib/utils/csv";
+import {
+  WEB_PAYMENT_EXCEL_HEADER,
+  buildWebPayments,
+  countWebPaymentStates,
+  filterWebPayments,
+  formatIstanbulDateTime,
+  formatPayerPhone,
+  isWellFormedWebOrderId,
+  isWebPaymentFilter,
+  kurusToExcel,
+  parseRefundResult,
+  refundOutcomeMessage,
+  resolveWebPaymentMonth,
+  splitVatIncluded,
+  studentNameByUser,
+  webPaymentExcelRow,
+  webPaymentExportFilename,
+  webPaymentMonthBounds,
+  webPaymentState,
+  type PeriodChainRow,
+  type WebPaymentRow,
+} from "./web-payments";
+
+const row = (over: Partial<WebPaymentRow> = {}): WebPaymentRow => ({
+  provider_order_id: "EDRABC1234567890ABCDEF",
+  user_id: "u1",
+  product_id: "edoras_ai_koc_aylik",
+  months: 1,
+  amount_kurus: 35_000,
+  paid_total_kurus: 35_000,
+  vat_rate_percent: 20,
+  status: "paid",
+  settle_outcome: "started",
+  payer_name: "Ayşe Demir",
+  payer_email: "ayse@example.com",
+  payer_phone: "05320000001",
+  payer_city: "İstanbul",
+  payer_district: "Kadıköy",
+  period_start: "2026-11-19T11:05:00Z",
+  period_end: "2026-12-19T11:05:00Z",
+  subscription_id: "s1",
+  paid_at: "2026-11-19T11:05:00Z",
+  refunded_at: null,
+  refunded_by: null,
+  ...over,
+});
+
+describe("splitVatIncluded (panel lib/individual-billing.ts kopyası)", () => {
+  it("panel testleriyle aynı örnekler: 350 TL ve 900 TL, %20", () => {
+    expect(splitVatIncluded(35_000, 20)).toEqual({ netKurus: 29_167, vatKurus: 5_833 });
+    expect(splitVatIncluded(90_000, 20)).toEqual({ netKurus: 75_000, vatKurus: 15_000 });
+  });
+  it("toplam korunur; oran 0 ise KDV 0", () => {
+    for (const total of [1, 99, 35_000, 90_000, 123_457]) {
+      const { netKurus, vatKurus } = splitVatIncluded(total, 20);
+      expect(netKurus + vatKurus).toBe(total);
+    }
+    expect(splitVatIncluded(35_000, 0)).toEqual({ netKurus: 35_000, vatKurus: 0 });
+    expect(splitVatIncluded(10_000, 10)).toEqual({ netKurus: 9_091, vatKurus: 909 });
+  });
+});
+
+describe("sipariş numarası (panel isWellFormedWebOrderId)", () => {
+  it("8–64 harf/rakam", () => {
+    expect(isWellFormedWebOrderId("EDRABC1234567890ABCDEF")).toBe(true);
+    expect(isWellFormedWebOrderId("ABC1234")).toBe(false);
+    expect(isWellFormedWebOrderId("EDR-1234567")).toBe(false);
+    expect(isWellFormedWebOrderId("A".repeat(65))).toBe(false);
+    expect(isWellFormedWebOrderId(undefined)).toBe(false);
+  });
+});
+
+describe("ay süzgeci → İstanbul zaman aralığı", () => {
+  it("boşsa bugünün İstanbul ayı; bozuksa null", () => {
+    expect(resolveWebPaymentMonth(null, "2026-11-19")).toBe("2026-11");
+    expect(resolveWebPaymentMonth("", "2026-11-19")).toBe("2026-11");
+    expect(resolveWebPaymentMonth("2026-10", "2026-11-19")).toBe("2026-10");
+    expect(resolveWebPaymentMonth("2026-13", "2026-11-19")).toBeNull();
+    expect(resolveWebPaymentMonth("2026-1", "2026-11-19")).toBeNull();
+    expect(resolveWebPaymentMonth("kasım", "2026-11-19")).toBeNull();
+  });
+  it("[ayın 1'i 00:00 +03:00, sonraki ayın 1'i) — yıl dönümü dahil", () => {
+    expect(webPaymentMonthBounds("2026-11")).toEqual({ start: "2026-11-01T00:00:00+03:00", end: "2026-12-01T00:00:00+03:00" });
+    expect(webPaymentMonthBounds("2026-12")).toEqual({ start: "2026-12-01T00:00:00+03:00", end: "2027-01-01T00:00:00+03:00" });
+  });
+  it("İstanbul gece yarısı sınırı: 31 Ekim 21:30 UTC = 1 Kasım 00:30 İstanbul → Kasım", () => {
+    const { start, end } = webPaymentMonthBounds("2026-11");
+    const inNov = Date.parse("2026-10-31T21:30:00Z");
+    const inOct = Date.parse("2026-10-31T20:59:59Z");
+    expect(inNov >= Date.parse(start) && inNov < Date.parse(end)).toBe(true);
+    expect(inOct >= Date.parse(start)).toBe(false);
+  });
+});
+
+describe("durum", () => {
+  it("hak verildi / iade gerekir / iade edildi", () => {
+    expect(webPaymentState("paid", "started")).toBe("granted");
+    expect(webPaymentState("paid", "extended")).toBe("granted");
+    expect(webPaymentState("paid", "replaced_gift")).toBe("granted");
+    expect(webPaymentState("paid", "store_conflict")).toBe("needs_refund");
+    expect(webPaymentState("paid", "account_gone")).toBe("needs_refund");
+    expect(webPaymentState("paid", "amount_mismatch")).toBe("needs_refund");
+    expect(webPaymentState("refunded", "started")).toBe("refunded");
+    expect(webPaymentState("refunded", "amount_mismatch")).toBe("refunded");
+  });
+  it("ödenmiş ama sonucu boş / bilinmeyen satır bir insan baksın diye 'iade gerekir'", () => {
+    expect(webPaymentState("paid", null)).toBe("needs_refund");
+    expect(webPaymentState("paid", "yeni_bir_sonuc")).toBe("needs_refund");
+  });
+  it("süzgeç değerleri", () => {
+    expect(isWebPaymentFilter("all")).toBe(true);
+    expect(isWebPaymentFilter("needs_refund")).toBe(true);
+    expect(isWebPaymentFilter("paid")).toBe(false);
+    expect(isWebPaymentFilter(null)).toBe(false);
+  });
+});
+
+describe("buildWebPayments", () => {
+  const names = studentNameByUser([
+    { user_id: "u1", full_name: "  " },
+    { user_id: "u1", full_name: "Ali Demir" },
+    { user_id: "u1", full_name: "Başka Ad" },
+    { user_id: "u2", full_name: "Zeynep Kaya" },
+    { user_id: null, full_name: "Sahipsiz" },
+  ]);
+
+  it("öğrenci adı: ilk dolu ad; hesap silinmişse ad yok + işaret", () => {
+    expect(names.get("u1")).toBe("Ali Demir");
+    const [deleted, live] = buildWebPayments(
+      [
+        row({ provider_order_id: "ORDERLIVE1", paid_at: "2026-11-10T10:00:00Z" }),
+        row({ provider_order_id: "ORDERGONE1", user_id: null, settle_outcome: "account_gone", subscription_id: null, paid_at: "2026-11-12T10:00:00Z" }),
+      ],
+      names,
+      []
+    );
+    expect(deleted).toMatchObject({ orderId: "ORDERGONE1", accountDeleted: true, studentName: null, state: "needs_refund", hasPeriod: false });
+    expect(live).toMatchObject({ orderId: "ORDERLIVE1", accountDeleted: false, studentName: "Ali Demir", state: "granted", hasPeriod: true });
+  });
+
+  it("en yeni ödeme üstte; bekleyen / düşen satırlar atılır", () => {
+    const items = buildWebPayments(
+      [
+        row({ provider_order_id: "ORDEROLD01", paid_at: "2026-11-01T08:00:00Z" }),
+        row({ provider_order_id: "ORDERPEND1", status: "pending", paid_at: null }),
+        row({ provider_order_id: "ORDERNEW01", paid_at: "2026-11-20T08:00:00Z" }),
+        row({ provider_order_id: "ORDERFAIL1", status: "failed", paid_at: null }),
+        row({ provider_order_id: "ORDERMID01", status: "refunded", paid_at: "2026-11-05T08:00:00Z" }),
+      ],
+      names,
+      []
+    );
+    expect(items.map((i) => i.orderId)).toEqual(["ORDERNEW01", "ORDERMID01", "ORDEROLD01"]);
+  });
+
+  it("aynı döneme bağlı DİĞER ödenmiş ödemeler (iade edilenler ve başka dönemler sayılmaz)", () => {
+    const chain: PeriodChainRow[] = [
+      { provider_order_id: "ORDERA0001", subscription_id: "s1", status: "paid" },
+      { provider_order_id: "ORDERA0002", subscription_id: "s1", status: "paid" },
+      { provider_order_id: "ORDERA0003", subscription_id: "s1", status: "paid" },
+      { provider_order_id: "ORDERA0004", subscription_id: "s1", status: "refunded" },
+      { provider_order_id: "ORDERB0001", subscription_id: "s2", status: "paid" },
+    ];
+    const [a, b, c] = buildWebPayments(
+      [
+        row({ provider_order_id: "ORDERA0001", subscription_id: "s1", paid_at: "2026-11-03T08:00:00Z" }),
+        row({ provider_order_id: "ORDERB0001", subscription_id: "s2", user_id: "u2", paid_at: "2026-11-02T08:00:00Z" }),
+        row({ provider_order_id: "ORDERNOSUB", subscription_id: null, settle_outcome: "store_conflict", paid_at: "2026-11-01T08:00:00Z" }),
+      ],
+      names,
+      chain
+    );
+    expect(a.otherPaidOnPeriod).toBe(2);
+    expect(b.otherPaidOnPeriod).toBe(0);
+    expect(c.otherPaidOnPeriod).toBe(0);
+  });
+
+  it("durum sayıları ve süzgeç", () => {
+    const items = buildWebPayments(
+      [
+        row({ provider_order_id: "ORDERGRNT1" }),
+        row({ provider_order_id: "ORDERGRNT2", settle_outcome: "extended" }),
+        row({ provider_order_id: "ORDERNEED1", settle_outcome: "amount_mismatch" }),
+        row({ provider_order_id: "ORDERREFD1", status: "refunded" }),
+      ],
+      names,
+      []
+    );
+    expect(countWebPaymentStates(items)).toEqual({ all: 4, granted: 2, needs_refund: 1, refunded: 1 });
+    expect(filterWebPayments(items, "needs_refund").map((i) => i.orderId)).toEqual(["ORDERNEED1"]);
+    expect(filterWebPayments(items, "all")).toHaveLength(4);
+  });
+});
+
+describe("muhasebe dosyası (Excel)", () => {
+  const [payment] = buildWebPayments([row()], new Map([["u1", "Ali Demir"]]), []);
+
+  it("tutar biçimi kuruştan, ondalık virgül; telefon boşluklu (baştaki 0 kalsın)", () => {
+    expect(kurusToExcel(35_000)).toBe("350,00");
+    expect(kurusToExcel(29_167)).toBe("291,67");
+    expect(kurusToExcel(5)).toBe("0,05");
+    expect(kurusToExcel(null)).toBe("");
+    expect(formatPayerPhone("05320000001")).toBe("0532 000 00 01");
+    expect(formatPayerPhone("+905320000001")).toBe("+905320000001");
+  });
+
+  it("İstanbul saatiyle tarih", () => {
+    expect(formatIstanbulDateTime("2026-11-19T11:05:00Z")).toBe("19.11.2026 14:05");
+    expect(formatIstanbulDateTime("2026-10-31T21:30:00Z")).toBe("01.11.2026 00:30");
+    expect(formatIstanbulDateTime(null)).toBe("");
+  });
+
+  it("bir ödeme → bir satır, başlıkla aynı sütun sayısı", () => {
+    const cells = webPaymentExcelRow(payment);
+    expect(cells).toHaveLength(WEB_PAYMENT_EXCEL_HEADER.length);
+    expect(cells).toEqual([
+      "19.11.2026 14:05",
+      "EDRABC1234567890ABCDEF",
+      "Ayşe Demir",
+      "ayse@example.com",
+      "0532 000 00 01",
+      "İstanbul",
+      "Kadıköy",
+      "AI Koç · 1 ay",
+      "350,00",
+      20,
+      "291,67",
+      "58,33",
+      "350,00",
+      "Hak verildi",
+      "",
+    ]);
+  });
+
+  it("iade edilmiş + eksik çekilmiş ödeme: durum ve iade tarihi; çekilen tutar ayrı sütunda", () => {
+    const [refunded] = buildWebPayments(
+      [
+        row({
+          months: 3,
+          amount_kurus: 90_000,
+          paid_total_kurus: 45_000,
+          settle_outcome: "amount_mismatch",
+          status: "refunded",
+          refunded_at: "2026-11-20T07:00:00Z",
+        }),
+      ],
+      new Map(),
+      []
+    );
+    const cells = webPaymentExcelRow(refunded);
+    expect(cells.slice(7)).toEqual(["AI Koç · 3 ay", "900,00", 20, "750,00", "150,00", "450,00", "İade edildi", "20.11.2026 10:00"]);
+  });
+
+  it("ödeyen adı formül gibi başlasa da dosyada metin kalır (csv kaçışı)", () => {
+    const [evil] = buildWebPayments([row({ payer_name: "=HYPERLINK(1)" })], new Map(), []);
+    const csv = toCsv([...WEB_PAYMENT_EXCEL_HEADER], [webPaymentExcelRow(evil)]);
+    expect(csv).toContain("'=HYPERLINK(1)");
+  });
+
+  it("dosya adı süzgeci taşır", () => {
+    expect(webPaymentExportFilename("2026-11", "all")).toBe("ai-koc-web-odemeleri-2026-11");
+    expect(webPaymentExportFilename("2026-11", "needs_refund")).toBe("ai-koc-web-odemeleri-2026-11-iade-gerekir");
+  });
+});
+
+describe("iade işareti sonucu", () => {
+  it("fonksiyon dönüşü ayrıştırılır; tanınmayan biçim null", () => {
+    expect(parseRefundResult({ ok: true, outcome: "refunded", access_closed: true, user_id: "u1" })).toEqual({
+      outcome: "refunded",
+      accessClosed: true,
+    });
+    expect(parseRefundResult({ ok: true, outcome: "already_refunded" })).toEqual({ outcome: "already_refunded", accessClosed: false });
+    expect(parseRefundResult({ ok: false, outcome: "not_paid" })).toEqual({ outcome: "not_paid", accessClosed: false });
+    expect(parseRefundResult({ ok: false, outcome: "unknown_order" })).toEqual({ outcome: "unknown_order", accessClosed: false });
+    expect(parseRefundResult({ ok: true, outcome: "already_settled" })).toBeNull();
+    expect(parseRefundResult(null)).toBeNull();
+    expect(parseRefundResult("refunded")).toBeNull();
+  });
+
+  it("sonuç → Türkçe metin ve bildirim türü", () => {
+    expect(refundOutcomeMessage({ outcome: "refunded", accessClosed: true })).toEqual({
+      tone: "success",
+      text: "İade edildi olarak işaretlendi. Öğrencinin AI Koç erişimi kapatıldı.",
+    });
+    expect(refundOutcomeMessage({ outcome: "refunded", accessClosed: false })).toEqual({
+      tone: "success",
+      text: "İade edildi olarak işaretlendi. Açık bir AI Koç dönemi yoktu; erişim değişmedi.",
+    });
+    expect(refundOutcomeMessage({ outcome: "already_refunded", accessClosed: false }).tone).toBe("info");
+    expect(refundOutcomeMessage({ outcome: "not_paid", accessClosed: false }).tone).toBe("error");
+    expect(refundOutcomeMessage({ outcome: "unknown_order", accessClosed: false }).text).toBe("Bu sipariş numarasıyla bir ödeme bulunamadı.");
+  });
+});

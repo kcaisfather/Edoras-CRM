@@ -8,3 +8,5 @@ export { CostInstitutionsPage } from "./components/institutions/CostInstitutions
 export { CostBudgetsPage } from "./components/budgets/CostBudgetsPage";
 export { CostAlertsPage } from "./components/alerts/CostAlertsPage";
 export { CostExportsPage } from "./components/exports/CostExportsPage";
+// Ay seçici (?month=YYYY-MM): Bireysel → Web ödemeleri de kullanır.
+export { MonthPicker, useMonthParam } from "./components/shared/MonthPicker";

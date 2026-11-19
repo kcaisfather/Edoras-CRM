@@ -25,6 +25,11 @@ export const AUDIT_ACTIONS = [
   // Bilgi kartı havuzu: deste onay/red (karar + panele aktarım + çıkarılan kart sayısı) ve onayın geri alınması.
   "FLASHCARD_DECK_DECIDED",
   "FLASHCARD_DECK_APPROVAL_REVOKED",
+  // Bireysel (B2C) kampanya kodu (Edoras `campaign_codes`, migration 418): kod, sahip türü ve son gün yazılır;
+  // sahibin adı yazılmaz (içerik üreticisi bir kişi olabilir).
+  "CAMPAIGN_CODE_CREATED",
+  "CAMPAIGN_CODE_DISABLED",
+  "CAMPAIGN_CODE_ENABLED",
   // Edoras mesajlaşma (modül açıkken): kurum anahtarı (anahtar + yeni durum) / öğretmenin "Velilerle mesajlaşma"
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",
@@ -157,6 +162,7 @@ export const AUDIT_ENTITY_TYPES = [
   "kca_contact",
   "question",
   "flashcard_deck",
+  "campaign_code",
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

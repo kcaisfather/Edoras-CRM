@@ -15,6 +15,8 @@ import {
   History,
   LayoutDashboard,
   ListTodo,
+  Megaphone,
+  Ticket,
   Trophy,
   MessageSquareHeart,
   Snowflake,
@@ -48,6 +50,8 @@ export type NavTranslationKey =
   | "costs"
   | "questionPool"
   | "flashcardPool"
+  | "individualCampaignCodes"
+  | "individualChannelReport"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -61,7 +65,16 @@ export interface NavItem {
   adminOnly?: boolean;
 }
 
-export type NavGroupKey = "main" | "crm" | "management" | "customers" | "sales" | "analysis" | "activity" | "operations";
+export type NavGroupKey =
+  | "main"
+  | "crm"
+  | "management"
+  | "customers"
+  | "individual"
+  | "sales"
+  | "analysis"
+  | "activity"
+  | "operations";
 
 export interface NavGroup {
   key: NavGroupKey;
@@ -70,6 +83,7 @@ export interface NavGroup {
     | "sidebarCrm"
     | "sidebarManagement"
     | "sidebarCustomers"
+    | "sidebarIndividual"
     | "sidebarSales"
     | "sidebarAnalysis"
     | "sidebarActivity"
@@ -117,6 +131,16 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/institutions", icon: Building2, translationKey: "institutions" },
       // Tek sayfa: kullanan / kullanmayan, Süresi Dolacaklar, Sadık (en aktif kurumlar) ve segmentler sekmelerde.
       { href: "/growth/customers", icon: HeartHandshake, translationKey: "growthCustomers" },
+    ],
+  },
+  {
+    // Bireysel (B2C, görev 93): kampanya kodları (Edoras `campaign_codes`'a yazar) + kanal raporu (kayıtları kim getirdi).
+    // Yalnız ADMIN (yollar CRM_AGENT_PATHS'te yok; uçlar da ADMIN ister). B2C'nin diğer CRM ekranları da bu gruba girer.
+    key: "individual",
+    labelKey: "sidebarIndividual",
+    items: [
+      { href: "/individual/campaign-codes", icon: Ticket, translationKey: "individualCampaignCodes", adminOnly: true },
+      { href: "/individual/channel-report", icon: Megaphone, translationKey: "individualChannelReport", adminOnly: true },
     ],
   },
   {

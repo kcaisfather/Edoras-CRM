@@ -88,6 +88,8 @@ export const API_ERROR_CODES = [
   "KCA_UNAVAILABLE",
   // Bilgi kartı destesi: onayda çıkarılan kartlar sonrası en az 4 kart kalmalı.
   "TOO_FEW_CARDS",
+  // Bireysel (B2C) kampanya kodu: aynı kod Edoras `campaign_codes`'ta var (kapalı kodlar dahil; migration 418 unique).
+  "CAMPAIGN_CODE_TAKEN",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

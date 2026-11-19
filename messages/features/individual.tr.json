@@ -1,0 +1,98 @@
+{
+  "ownerTypes": {
+    "creator": "İçerik üreticisi",
+    "publisher": "Yayınevi",
+    "ad": "Reklam",
+    "school": "Okul",
+    "other": "Diğer"
+  },
+  "heardFrom": {
+    "instagram": "Instagram",
+    "tiktok": "TikTok",
+    "youtube": "YouTube",
+    "friend_family": "Arkadaş / aile",
+    "school": "Okul / dershane",
+    "teacher": "Öğretmen",
+    "national_exam": "Türkiye geneli deneme",
+    "other": "Diğer"
+  },
+  "sources": {
+    "institution": "Kurum kodu",
+    "campaign": "Kampanya kodu",
+    "tutor": "Öğretmen daveti"
+  },
+  "unknownName": "Adı bulunamadı",
+  "guard": {
+    "title": "Yalnız yöneticiler",
+    "adminRequired": "Bireysel kayıt kanalları (kampanya kodları ve kanal raporu) yalnız yönetici (ADMIN) hesaplarına açıktır.",
+    "back": "Ana sayfaya dön"
+  },
+  "campaignCodes": {
+    "title": "Kampanya Kodları",
+    "description": "Ortak ve kanal başına okunur kayıt kodları. Kod yalnız \"kim getirdi\" bilgisini yazar; hediye ya da indirim vermez.",
+    "createNew": "Yeni kod",
+    "empty": "Henüz kampanya kodu yok.",
+    "cols": {
+      "code": "Kod",
+      "name": "Kampanya",
+      "owner": "Sahibi",
+      "lastValidDay": "Son gün",
+      "status": "Durum",
+      "signups": "Kayıt",
+      "createdAt": "Oluşturulma",
+      "actions": "İşlem"
+    },
+    "noExpiry": "Süresiz",
+    "status": {
+      "active": "Açık",
+      "disabled": "Kapalı",
+      "expired": "Süresi doldu"
+    },
+    "close": "Kapat",
+    "reopen": "Yeniden aç",
+    "closeConfirmTitle": "Kod kapatılsın mı?",
+    "closeConfirm": "{code} kodu yeni kayıtlarda kabul edilmez. Bu kodla gelmiş kayıtlar ve sayıları kalır; kodu sonra yeniden açabilirsiniz.",
+    "closed": "Kod kapatıldı.",
+    "reopened": "Kod yeniden açıldı.",
+    "signupsNote": "Kayıt = bu kodu kayıtta ya da kayıttan sonraki 7 gün içinde ilk giren öğrenci sayısı (tüm zamanlar).",
+    "migrationNote": "Panel veritabanı güncellemesi (migration 418) uygulanmadan bu ekran açılmaz.",
+    "form": {
+      "title": "Yeni kampanya kodu",
+      "description": "Kod okunur olsun (ör. ACI2027). Bir kez oluşturulan kod silinmez; gerekirse kapatılır.",
+      "code": "Kod",
+      "codeHelp": "4–12 karakter, harf ve rakam. Boşluk ve tire atılır, büyük harfe çevrilir.",
+      "codePreview": "Kaydedilecek kod: {code}",
+      "name": "Kampanya adı",
+      "namePlaceholder": "Ör. Açı Yayınları 2027 kitapları",
+      "ownerName": "Sahibi",
+      "ownerNamePlaceholder": "Kişi, yayınevi, okul ya da reklam kanalı",
+      "ownerType": "Sahibin türü",
+      "ownerTypePlaceholder": "Seçin",
+      "lastValidDay": "Son geçerli gün (isteğe bağlı)",
+      "lastValidDayHelp": "Boş bırakılırsa kod süresizdir. Seçilen gün dahil geçerlidir.",
+      "submit": "Oluştur",
+      "created": "Kampanya kodu oluşturuldu."
+    }
+  },
+  "channelReport": {
+    "title": "Kanal Raporu",
+    "description": "Bireysel kayıtları kim getirdi: kurum kodu, kampanya kodu, öğretmen daveti ve \"Nereden duydun?\" yanıtları.",
+    "scopeNote": "Kodsuz gelen ve \"Nereden duydun?\" sorusunu atlayan kayıtlar bu raporda görünmez. Öğrenci adı ya da telefonu gösterilmez; yalnız sayılar.",
+    "referralsTitle": "Getiren dağılımı",
+    "referralsHint": "Getiren kaydının tarihi seçili aralıkta olan öğrenciler, getirene göre (çoktan aza).",
+    "referralsEmpty": "Bu aralıkta kodla gelen kayıt yok.",
+    "heardFromTitle": "\"Nereden duydun?\"",
+    "heardFromHint": "Kayıtta soruyu yanıtlayan öğrenciler (yanıt tarihi seçili aralıkta). Yalnız istatistiktir, getiren sayılmaz.",
+    "heardFromEmpty": "Bu aralıkta soruyu yanıtlayan kayıt yok.",
+    "total": "Toplam",
+    "share": "Pay",
+    "cols": {
+      "source": "Kaynak",
+      "referrer": "Getiren",
+      "count": "Kayıt",
+      "answer": "Yanıt"
+    },
+    "range": "{from} – {to}",
+    "migrationNote": "Panel veritabanı güncellemesi (migration 418) uygulanmadan bu rapor açılmaz."
+  }
+}

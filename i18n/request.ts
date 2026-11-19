@@ -52,6 +52,8 @@ async function loadFeatureMessages(): Promise<Record<string, Messages>> {
     institutions: (await import("@/messages/features/institution-accounts.tr.json")).default,
     // Yönetim (KCA Panel ortak verisi): Yönetim Görevleri, Toplantı Notları, Network → management.*
     management: (await import("@/messages/features/management.tr.json")).default,
+    // Bireysel (B2C): Kampanya kodları + Kanal raporu → individual.*
+    individual: (await import("@/messages/features/individual.tr.json")).default,
   };
 }
 

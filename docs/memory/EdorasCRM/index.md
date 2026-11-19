@@ -41,6 +41,8 @@ Supabase'e taşındı. Bu klasör ajanlar ve ekip için **modüler hafızadır**
 - Zamanlanmış raporlar (cron) → [modules/reports.md](modules/reports.md)
 - Soru havuzu onayı → panel Mini Test/Düello; sorunun sınavı `program` üretimde, eşleştirme önce sınava bakar (2026-11-11) → [modules/question-pool.md](modules/question-pool.md)
 - Ayarlar ve ekip (personel, iç kurumlar, hata kaydı, KVKK) → [modules/settings-team.md](modules/settings-team.md)
+- **Bireysel (B2C, 2026-11-19, commit'siz):** Kampanya kodları (Edoras `campaign_codes`'a yazar) + Kanal raporu (kayıtları
+  kim getirdi); yalnız ADMIN; ⚠️ panel migration 418 uygulanmadan ekranlar canlıda hata verir → [modules/individual-b2c.md](modules/individual-b2c.md)
 - **Yönetim (KCA Panel ortak verisi, 2026-10-14):** Yönetim Görevleri, Network, Toplantı Notları — KCA Panel'in Turso
   veritabanı, yalnız Edoras etiketli → [modules/management-kca.md](modules/management-kca.md)
 

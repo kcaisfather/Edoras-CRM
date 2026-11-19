@@ -32,7 +32,9 @@ Repo: `Desktop/Edoras-CRM` → GitHub `kcaisfather/Edoras-CRM` (`main`).
    `messaging` modülü açıkken: 4 anahtar `institution_feature_settings` upsert + öğretmenin `permission_overrides` içinde
    yalnız `messaging.parents` — `lib/domain/institutions/messaging-permissions.ts`), **kurum yöneticisi hesapları** (yalnız ADMIN:
    giriş e-postası = Auth + `profiles.email` birlikte, şifre sıfırlama, o kurumdaki üyeliğin `is_active`'i; telefon / TC
-   ile giren hesabın adresi değişmez, süper yöneticiye dokunulmaz — `lib/domain/institutions/edoras-accounts.ts`).
+   ile giren hesabın adresi değişmez, süper yöneticiye dokunulmaz — `lib/domain/institutions/edoras-accounts.ts`),
+   **Bireysel kampanya kodları** (yalnız ADMIN: `campaign_codes` ekle / kapat / yeniden aç; kanal raporu `student_referrals`
+   + `student_signup_sources`'u yalnız sayı olarak okur — YKS migration 418, `docs/memory/EdorasCRM/modules/individual-b2c.md`).
    **Edoras şeması değiştirilmez**; şema gerçeği edoras-admin'dedir (`docs/memory/YKS/data-model.md`).
    **Üçüncü kaynak KCA Panel (Turso, kca-panel.vercel.app — Yönetim menüsü):** yalnız `lib/server/kca.ts` + `kca-store.ts`;
    yalnız Edoras etiketli kayıtlar (kök "Edoras" ana projesi + alt projeleri), KCA Panel yetkisiyle (personel KCA hesabını

@@ -40,6 +40,7 @@ yalnız `service_role`'e grant, fonksiyonlar PUBLIC'ten revoke. Her dosyanın so
 | `institution_users` (okuma) | Kurum yöneticileri kartı: aynı hesabın başka kurumlardaki üyelik sayısı; `profiles.is_super_admin` okunur (süper yöneticiye işlem yok) |
 | `panel_modules` (okuma), `institution_panel_modules` (upsert) | panel modülleri (YKS migration 300) |
 | `institution_feature_settings` (4 mesajlaşma anahtarı upsert), `institution_users.permission_overrides` (yalnız `messaging.parents`) + `permission_presets` / `profiles` (okuma) | mesajlaşma yetkileri — yalnız `messaging` modülü açıkken (2026-10-21) → [modules/institutions-demo.md](modules/institutions-demo.md) |
+| `campaign_codes` (ekle, `disabled_at` kapat / yeniden aç; silme yok), `student_referrals` + `student_signup_sources` + `institutions.name` (salt okuma, yalnız sayı) | Bireysel (B2C) kampanya kodları + kanal raporu — YKS migration 418 (2026-11-19, henüz canlıda değil) → [modules/individual-b2c.md](modules/individual-b2c.md) |
 | RPC `auth_user_email_taken(p_email, p_exclude_user_id)` | e-posta çakışması (YKS migration 019); e-posta değişikliğinde hesabın kendisi hariç |
 | RPC `delete_institution_guarded(id, ad)` | yalnız demo geri alma (YKS migration 192; 266 geri alma yolunu düzeltti) |
 | `students`, `attendance_sessions`, `lesson_topic_logs`, `assignments`, `exams`, `announcements`, `sms_logs`… | salt okunur kullanım sinyali → [modules/growth-analytics.md](modules/growth-analytics.md) |

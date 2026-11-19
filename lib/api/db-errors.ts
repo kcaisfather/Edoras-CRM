@@ -251,6 +251,12 @@ const CONSTRAINTS: Record<string, [number, ApiErrorCode]> = {
   crm_report_subscriptions_day_check: [400, "VALIDATION"],
   crm_report_subscriptions_sections_check: [400, "VALIDATION"],
   crm_report_subscriptions_timezone_check: [400, "VALIDATION"],
+  // Edoras migration 418 `campaign_codes` (Bireysel kampanya kodları; CRM yazar, lib/server/edoras.ts)
+  campaign_codes_code_key: [409, "CAMPAIGN_CODE_TAKEN"],
+  campaign_codes_code_check: [400, "VALIDATION"],
+  campaign_codes_name_check: [400, "VALIDATION"],
+  campaign_codes_owner_name_check: [400, "VALIDATION"],
+  campaign_codes_owner_type_check: [400, "VALIDATION"],
 };
 
 export function mapDbError(err: DbErrorLike): MappedDbError {

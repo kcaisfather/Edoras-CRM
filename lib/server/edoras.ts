@@ -53,7 +53,9 @@ import type { Compensator } from "./compensation";
  * açıkken: `institution_feature_settings` mesajlaşma anahtarları upsert + öğretmenin `permission_overrides` içindeki
  * yalnız `messaging.parents` anahtarı — lib/domain/institutions/messaging-permissions.ts) ve kurum yöneticisi
  * hesapları (giriş e-postası: Auth + `profiles.email`; şifre: Auth; aktiflik: `institution_users.is_active` +
- * `profiles.is_active` — yalnız role='admin' üyeliği olan kullanıcıda, kurallar lib/domain/institutions/edoras-accounts.ts).
+ * `profiles.is_active` — yalnız role='admin' üyeliği olan kullanıcıda, kurallar lib/domain/institutions/edoras-accounts.ts)
+ * ve Bireysel (B2C) kampanya kodları (`campaign_codes` ekle / kapat / yeniden aç — Edoras migration 418; kanal raporu
+ * `student_referrals` + `student_signup_sources`'u SALT okur, kurallar lib/domain/individual/).
  */
 
 export interface EdorasInstitution {
@@ -855,4 +857,136 @@ export async function getEdorasQuestionCrmId(questionId: string): Promise<string
     .maybeSingle();
   if (error) throw dbError(error);
   return (data as { crm_question_id: string } | null)?.crm_question_id ?? null;
+}
+
+// --- Bireysel (B2C): kampanya kodları + kanal raporu (Edoras migration 418; `student_referrals` 412'den, 418 genişletti) ---
+//
+// ⚠️ 418 canlıya uygulanmadan bu tablolar / sütunlar YOK: `campaign_codes` ve `student_signup_sources` PGRST205 →
+// CONFIG_MISSING (503); `student_referrals.institution_id / campaign_code_id` 42703 → INTERNAL (500). Kanal raporu bu yüzden
+// önce yeni tabloyu okur (anlaşılır 503 önce gelsin). Öğrenci kimliği / adı hiç okunmaz.
+
+export type EdorasCampaignCodeRow = {
+  id: string;
+  code: string;
+  name: string;
+  owner_name: string;
+  owner_type: string;
+  expires_at: string | null;
+  disabled_at: string | null;
+  created_at: string;
+};
+
+const CAMPAIGN_CODE_COLUMNS = "id, code, name, owner_name, owner_type, expires_at, disabled_at, created_at";
+
+/** Bütün kampanya kodları, en yeni üstte (elle üretilir, onlarca satır). */
+export async function listEdorasCampaignCodes(): Promise<EdorasCampaignCodeRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<EdorasCampaignCodeRow>((a, b) =>
+    db.from("campaign_codes").select(CAMPAIGN_CODE_COLUMNS).order("created_at", { ascending: false }).order("id").range(a, b)
+  );
+}
+
+export async function getEdorasCampaignCode(id: string): Promise<EdorasCampaignCodeRow | null> {
+  const { data, error } = await getEdorasAdminClient().from("campaign_codes").select(CAMPAIGN_CODE_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw dbError(error);
+  return (data as EdorasCampaignCodeRow | null) ?? null;
+}
+
+/** Yeni kod. Aynı kod varsa (kapalı dahil) unique ihlali → 409 CAMPAIGN_CODE_TAKEN (lib/api/db-errors.ts). */
+export async function insertEdorasCampaignCode(row: {
+  code: string;
+  name: string;
+  owner_name: string;
+  owner_type: string;
+  expires_at: string | null;
+  created_by: string | null;
+}): Promise<EdorasCampaignCodeRow> {
+  const { data, error } = await getEdorasAdminClient().from("campaign_codes").insert(row).select(CAMPAIGN_CODE_COLUMNS).single();
+  if (error) throw dbError(error);
+  return data as EdorasCampaignCodeRow;
+}
+
+/**
+ * Kapat (`disabled_at = now`) / yeniden aç (`disabled_at = null`). Koşullu: yalnız durumu gerçekten değişen satır yazılır;
+ * değişmediyse (zaten kapalı / açık ya da yok) null döner.
+ */
+export async function setEdorasCampaignCodeDisabled(id: string, disabled: boolean): Promise<EdorasCampaignCodeRow | null> {
+  const base = getEdorasAdminClient()
+    .from("campaign_codes")
+    .update({ disabled_at: disabled ? new Date().toISOString() : null })
+    .eq("id", id);
+  const { data, error } = await (disabled ? base.is("disabled_at", null) : base.not("disabled_at", "is", null))
+    .select(CAMPAIGN_CODE_COLUMNS)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  return (data as EdorasCampaignCodeRow | null) ?? null;
+}
+
+/** Kampanya kodu getiren satırlarının kod kimlikleri (tüm zamanlar) — kod başına kayıt sayısı için. */
+export async function listEdorasCampaignReferralCodeIds(): Promise<{ campaign_code_id: string | null }[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<{ campaign_code_id: string | null }>((a, b) =>
+    db.from("student_referrals").select("campaign_code_id").eq("source", "campaign").order("student_id").range(a, b)
+  );
+}
+
+export type EdorasReferralRow = {
+  source: string;
+  tutor_institution_id: string | null;
+  institution_id: string | null;
+  campaign_code_id: string | null;
+};
+
+/** Getiren satırları, `created_at` ∈ [start, end). Yalnız kaynak sütunları (öğrenci kimliği seçilmez). */
+export async function listEdorasReferralsBetween(start: string, end: string): Promise<EdorasReferralRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<EdorasReferralRow>((a, b) =>
+    db
+      .from("student_referrals")
+      .select("source, tutor_institution_id, institution_id, campaign_code_id")
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("created_at", { ascending: false })
+      .order("student_id")
+      .range(a, b)
+  );
+}
+
+/** "Nereden duydun?" yanıtları, `created_at` ∈ [start, end). Yalnız yanıt (öğrenci kimliği seçilmez). */
+export async function listEdorasSignupSourcesBetween(start: string, end: string): Promise<{ heard_from: string }[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<{ heard_from: string }>((a, b) =>
+    db
+      .from("student_signup_sources")
+      .select("heard_from")
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("created_at", { ascending: false })
+      .order("student_id")
+      .range(a, b)
+  );
+}
+
+/** Kurum kimliği → ad (özel ders kurumunun adı = öğretmenin adı). 200'erli parçalar. */
+export async function getEdorasInstitutionNames(ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await db.from("institutions").select("id, name").in("id", ids.slice(i, i + 200));
+    if (error) throw dbError(error);
+    for (const row of (data ?? []) as { id: string; name: string }[]) out.set(row.id, row.name);
+  }
+  return out;
+}
+
+/** Kampanya kodları kimliğe göre (kanal raporundaki ad + sahip). 200'erli parçalar. */
+export async function getEdorasCampaignCodesByIds(ids: string[]): Promise<EdorasCampaignCodeRow[]> {
+  const out: EdorasCampaignCodeRow[] = [];
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await db.from("campaign_codes").select(CAMPAIGN_CODE_COLUMNS).in("id", ids.slice(i, i + 200));
+    if (error) throw dbError(error);
+    out.push(...((data ?? []) as EdorasCampaignCodeRow[]));
+  }
+  return out;
 }

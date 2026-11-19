@@ -1,0 +1,60 @@
+/**
+ * Bireysel (B2C) uçlarının girdi şemaları — kampanya kodu ekle / kapat / yeniden aç. Form aynı kuralları
+ * `campaignCodeProblem` ile uygular; panel veritabanının kısıtları (418 `campaign_codes`) son savunmadır.
+ */
+import { z } from "zod";
+import { isIsoDate } from "@/lib/domain/institutions/rules";
+import { CAMPAIGN_CODE_MESSAGES, CAMPAIGN_OWNER_TYPES, campaignCodeProblem, normalizeCampaignCode } from "./campaign-codes";
+
+/** 418: `char_length(btrim(name|owner_name)) between 1 and 120`. */
+export const CAMPAIGN_TEXT_MAX = 120;
+
+export const CAMPAIGN_MSG = {
+  nameRequired: "Kampanya adı zorunlu",
+  ownerRequired: "Sahibinin adı zorunlu",
+  tooLong: `En çok ${CAMPAIGN_TEXT_MAX} karakter`,
+  ownerType: "Sahibin türünü seçin",
+  date: "Geçerli bir tarih seçin",
+  pastDay: "Son geçerli gün bugünden önce olamaz",
+} as const;
+
+/** Son geçerli gün: boş = süresiz; doluysa bugün ya da sonrası (İstanbul günü). Hata mesajı ya da null. */
+export function lastValidDayProblem(value: string | null, today: string): string | null {
+  if (value === null) return null;
+  if (!isIsoDate(value)) return CAMPAIGN_MSG.date;
+  return value < today ? CAMPAIGN_MSG.pastDay : null;
+}
+
+/**
+ * POST /api/individual/campaign-codes. `today` (İstanbul günü) dışarıdan: geçmiş gün reddi test edilebilsin. Çıktıdaki
+ * `code` kanonik biçimdedir (ör. " acı-2027 " → "ACI2027").
+ */
+export function campaignCodeCreateSchema(today: string) {
+  // Alan düzeyinde denetim: nesne düzeyindeki superRefine diğer alanlar geçmeden çalışmaz, form bütün hataları birden göstersin.
+  return z.object({
+    code: z
+      .string()
+      .superRefine((value, ctx) => {
+        const problem = campaignCodeProblem(value);
+        if (problem) ctx.addIssue({ code: "custom", message: CAMPAIGN_CODE_MESSAGES[problem] });
+      })
+      .transform((value) => normalizeCampaignCode(value) as string),
+    name: z.string().trim().min(1, CAMPAIGN_MSG.nameRequired).max(CAMPAIGN_TEXT_MAX, CAMPAIGN_MSG.tooLong),
+    ownerName: z.string().trim().min(1, CAMPAIGN_MSG.ownerRequired).max(CAMPAIGN_TEXT_MAX, CAMPAIGN_MSG.tooLong),
+    ownerType: z.enum(CAMPAIGN_OWNER_TYPES, { error: CAMPAIGN_MSG.ownerType }),
+    lastValidDay: z
+      .string()
+      .trim()
+      .nullish()
+      .transform((v) => (v ? v : null))
+      .superRefine((value, ctx) => {
+        const problem = lastValidDayProblem(value, today);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      }),
+  });
+}
+export type CampaignCodeCreateInput = z.output<ReturnType<typeof campaignCodeCreateSchema>>;
+
+/** PATCH /api/individual/campaign-codes/{id}: `disabled: true` = Kapat, `false` = Yeniden aç. */
+export const campaignCodeStateSchema = z.object({ disabled: z.boolean() });
+export type CampaignCodeStateInput = z.output<typeof campaignCodeStateSchema>;

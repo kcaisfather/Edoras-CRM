@@ -102,6 +102,17 @@ describe("mapDbError", () => {
     for (const code of API_ERROR_CODES) expect(codes[code], code).toBeTruthy();
   });
 
+  it("Edoras kampanya kodu (418): aynı kod 409, kısıt ihlali 400", () => {
+    expect(
+      mapDbError({ code: "23505", message: 'duplicate key value violates unique constraint "campaign_codes_code_key"' })
+    ).toEqual({ status: 409, code: "CAMPAIGN_CODE_TAKEN", reason: "campaign_codes_code_key" });
+    expect(
+      mapDbError({ code: "23514", message: 'new row for relation "campaign_codes" violates check constraint "campaign_codes_code_check"' })
+    ).toMatchObject({ status: 400, code: "VALIDATION" });
+    // 418 uygulanmadan tablo yok → 503 (ekran "yapılandırma eksik" der).
+    expect(mapDbError({ code: "PGRST205", message: "Could not find the table 'public.campaign_codes'" }).code).toBe("CONFIG_MISSING");
+  });
+
   it("migration uygulanmamışsa CONFIG_MISSING", () => {
     expect(mapDbError({ code: "PGRST205", message: "Could not find the table 'public.crm_staff'" }).code).toBe(
       "CONFIG_MISSING"

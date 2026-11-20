@@ -96,6 +96,11 @@
     "migrationNote": "Panel veritabanı güncellemesi (migration 418) uygulanmadan bu rapor açılmaz."
   },
   "webPayments": {
+    "tabs": {
+      "label": "Ödeme kaynağı",
+      "web": "Web ödemeleri",
+      "store": "Mağaza abonelikleri"
+    },
     "title": "Web Ödemeleri",
     "description": "AI Koç'un uygulama dışındaki ödeme sayfasından alınan ödemeler (ödenen ve iade edilen). E-arşiv faturasını muhasebeci keser; dosyayı buradan alın.",
     "filtersLabel": "Durum süzgeci",
@@ -106,7 +111,7 @@
       "refunded": "İade edildi"
     },
     "summary": "{count} ödeme · KDV dahil {amount} · çekilen {paid}",
-    "needsRefundNote": "{count} ödemede para çekildi ama AI Koç hakkı verilemedi. Parayı PayTR panelinden iade edip satırı \"İade edildi\" işaretleyin.",
+    "needsRefundNote": "{count} ödemede iade gerekiyor: para çekildi ama AI Koç hakkı verilemedi ya da dönem mağaza aboneliğine geçti. Parayı PayTR panelinden iade edip satırı \"İade edildi\" işaretleyin.",
     "empty": "Bu ayda bu durumda ödeme yok.",
     "notInstalledTitle": "Web ödemeleri henüz kurulmadı",
     "notInstalled": "Panel veritabanı güncellemesi (migration 420) uygulanınca ödemeler burada listelenir.",
@@ -135,7 +140,8 @@
       "store_conflict": "Mağaza aboneliği açıkken ödendi",
       "account_gone": "Ödeme anında hesap silinmişti",
       "amount_mismatch": "Çekilen tutar fiyattan az",
-      "unknown": "Sonuç yazılmamış; kontrol edin"
+      "unknown": "Sonuç yazılmamış; kontrol edin",
+      "store_takeover": "{date} tarihinde mağaza aboneliğine geçti · önerilen iade {amount}"
     },
     "refundedOn": "{date} · {by}",
     "markRefunded": "İade edildi olarak işaretle",
@@ -143,18 +149,85 @@
     "exporting": "Hazırlanıyor…",
     "exported": "Dosya indirildi.",
     "exportFailed": "Dosya indirilemedi.",
-    "exportNote": "Dosya ekrandaki ay ve durum süzgeciyle iner: bir ödeme bir satır; net tutar ve KDV, KDV dahil fiyattan satış anındaki oranla ayrılır.",
+    "exportNote": "Dosya ekrandaki ay ve durum süzgeciyle iner: bir ödeme bir satır; net tutar ve KDV, KDV dahil fiyattan satış anındaki oranla ayrılır. \"Önerilen iade\" yalnız dönemi mağaza aboneliğine geçen ödemede doludur.",
     "refund": {
       "title": "İade edildi olarak işaretlensin mi?",
       "order": "Sipariş {orderId} · {payer} · {amount}",
       "manual": "İadenin kendisi burada yapılmaz: parayı önce PayTR panelinden elle iade edin.",
       "closesPeriod": "İşaretlediğiniz anda öğrencinin ({student}) AI Koç dönemi kapanır ve erişimi hemen biter. Bu işlem geri alınamaz.",
       "noPeriod": "Bu ödemede AI Koç hakkı verilmemişti; işaret öğrencinin erişimini değiştirmez.",
+      "takeover": "Bu ödemenin dönemi {date} tarihinde mağaza aboneliğine geçti; öğrenci AI Koç'u mağaza aboneliğiyle kullanıyor. İşaret öğrencinin erişimini değiştirmez.",
+      "suggested": "Önerilen iade: {amount} (kullanılmayan günlerin oranı). PayTR panelinden bu tutarı iade edin; ödemenin tamamı değilse kısmi iade yapın.",
       "otherPayments": "Bu döneme bağlı {count} ödeme daha var (süre uzatmaları). Dönem tümüyle kapandığı için onların süresi de biter; gerekiyorsa onları da PayTR'den iade edip burada işaretleyin.",
       "noOtherPayments": "Bu döneme bağlı başka ödeme yok.",
       "confirmManual": "Parayı PayTR panelinden iade ettim",
       "confirm": "İade edildi olarak işaretle",
       "unknownStudent": "adı bulunamadı"
+    }
+  },
+  "storeSubscriptions": {
+    "description": "Uygulama içinden (App Store / Google Play) alınan AI Koç abonelikleri. Salt okunur: durumu mağaza bildirimleri günceller; iade ve iptal Apple / Google üzerinden yapılır. Mağaza tutarları ve faturası App Store Connect / Play Console raporlarındadır.",
+    "groupsLabel": "Durum süzgeci",
+    "groups": {
+      "live": "Etkin",
+      "unbound": "Bağlanamadı",
+      "refunded": "İade edildi",
+      "expired": "Bitti",
+      "all": "Tümü"
+    },
+    "platformLabel": "Platform süzgeci",
+    "platforms": {
+      "all": "Tüm platformlar",
+      "ios": "App Store",
+      "android": "Google Play"
+    },
+    "showSandbox": "Deneme satırlarını göster",
+    "unboundNote": "{count} etkin mağaza aboneliği hiçbir hesaba bağlı değil: para alınıyor ama AI Koç açılmıyor. Çift abonelikte Google ödemeyi 3 gün içinde kendisi iade eder; Apple'da öğrenci iadeyi Apple'dan ister. Hesabı silinmiş aboneliğin yenilemesini Google'da biz durdururuz, Apple'da öğrenci iptal eder.",
+    "empty": "Bu süzgeçte abonelik yok.",
+    "notInstalledTitle": "Mağaza abonelikleri henüz kurulmadı",
+    "notInstalled": "Panel veritabanı güncellemesi (migration 421) uygulanınca abonelikler burada listelenir.",
+    "tableLabel": "AI Koç mağaza abonelikleri",
+    "cols": {
+      "platform": "Platform",
+      "student": "Öğrenci",
+      "product": "Ürün",
+      "status": "Durum",
+      "renewal": "Yenileme",
+      "periodEnd": "Dönem sonu",
+      "createdAt": "İlk kayıt",
+      "syncedAt": "Son eşitleme"
+    },
+    "platformNames": {
+      "ios": "App Store",
+      "android": "Google Play"
+    },
+    "statuses": {
+      "active": "Etkin",
+      "grace": "Ek süre",
+      "expired": "Bitti",
+      "refunded": "İade edildi"
+    },
+    "graceHint": "Tahsilat düştü: 3 gün ek süre, erişim açık",
+    "unboundReasons": {
+      "duplicate": "Çift abonelik: hesapta başka abonelik etkin",
+      "none": "Hesap silinmiş ya da hesaba bağlanamadı"
+    },
+    "notBound": "Hesaba bağlı değil",
+    "duplicateOwner": "bağlanmadı",
+    "renewal": {
+      "on": "Açık",
+      "off": "İptal edildi · dönem sonunda biter",
+      "offEnded": "Kapalı",
+      "unknown": "—"
+    },
+    "sandbox": "Deneme",
+    "sandboxHint": "Apple sandbox / Google lisans testi: gerçek ödeme yok",
+    "summary": "{count} abonelik",
+    "note": "Liste son güncellenen üstte. Durumu Apple / Google bildirimleri ve uygulamadaki \"Satın al / Geri yükle\" günceller; CRM bu kayıtlara yazmaz.",
+    "pagination": {
+      "showing": "{from}–{to} / {total} abonelik",
+      "previous": "Önceki",
+      "next": "Sonraki"
     }
   }
 }

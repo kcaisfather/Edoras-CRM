@@ -11,12 +11,13 @@ import type { WebPayment } from "@/lib/domain/individual/types";
 import { refundOutcomeMessage } from "@/lib/domain/individual/web-payments";
 import { useApiErrorMessage } from "@/lib/hooks/use-api-error-message";
 import { useMarkWebPaymentRefunded } from "../mutations";
-import { formatKurus } from "./format";
+import { formatKurus, formatTimestampDay } from "./format";
 
 /**
  * "İade edildi olarak işaretle" onayı (V5). İadenin kendisi PayTR panelinden ELLE yapılır; işaret öğrencinin AI Koç
  * dönemini HEMEN kapatır ve aynı döneme bağlı diğer ödemelerin süresi de biter — sayıları burada gösterilir. "Parayı
- * PayTR'den iade ettim" kutusu işaretlenmeden onay düğmesi açılmaz; ilk odak güvenli seçenekte (İptal).
+ * PayTR'den iade ettim" kutusu işaretlenmeden onay düğmesi açılmaz; ilk odak güvenli seçenekte (İptal). Dönemi mağaza
+ * aboneliğine geçmiş ödemede (MS6) dönem zaten kapalıdır: erişim değişmez, önerilen (kısmi olabilen) iade tutarı yazılır.
  */
 export function WebPaymentRefundDialog({ payment, onClose }: { payment: WebPayment | null; onClose: () => void }) {
   // Her açılışta kutu boş başlasın: içerik ödeme değişince yeniden kurulur.
@@ -67,7 +68,12 @@ function RefundDialogContent({ payment, onClose }: { payment: WebPayment; onClos
       </DialogHeader>
       <ul className="list-disc space-y-2 pl-5 text-sm">
         <li className="font-medium">{t("manual")}</li>
-        {payment.hasPeriod ? (
+        {payment.takeoverAt ? (
+          <>
+            <li>{t("takeover", { date: formatTimestampDay(payment.takeoverAt) })}</li>
+            <li className="font-medium">{t("suggested", { amount: formatKurus(payment.refundSuggestedKurus) })}</li>
+          </>
+        ) : payment.hasPeriod ? (
           <>
             <li>
               {t("closesPeriod", {

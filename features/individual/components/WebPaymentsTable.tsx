@@ -27,7 +27,14 @@ function StatusCell({ payment }: { payment: WebPayment }) {
       <StatePill state={payment.state} />
       {payment.state === "needs_refund" ? (
         <span className="block text-xs text-destructive">
-          {isNoGrantOutcome(payment.settleOutcome) ? t(`outcomes.${payment.settleOutcome}`) : t("outcomes.unknown")}
+          {payment.takeoverAt
+            ? t("outcomes.store_takeover", {
+                date: formatTimestampDay(payment.takeoverAt),
+                amount: formatKurus(payment.refundSuggestedKurus),
+              })
+            : isNoGrantOutcome(payment.settleOutcome)
+              ? t(`outcomes.${payment.settleOutcome}`)
+              : t("outcomes.unknown")}
         </span>
       ) : null}
       {payment.state === "refunded" && payment.refundedAt ? (

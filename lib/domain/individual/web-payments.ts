@@ -8,13 +8,16 @@
  *     `individual_refund_web_payment` öğrencinin AI Koç dönemini HEMEN kapatır — aynı döneme bağlı (süre uzatan) başka
  *     ödemeler olsa da. CRM bu sayıyı onaydan önce gösterir.
  *   • Para çekilip hak VERİLMEYEN üç sonuç (`store_conflict`, `account_gone`, `amount_mismatch`) "İade gerekir" görünür.
+ *   • MS6 (panel 421): mağaza aboneliği web dönemini devraldıysa ödemede `takeover_at` + kalan gün oranında
+ *     `refund_suggested_kurus` vardır → yine "İade gerekir" (önerilen tutarla). 421 uygulanmadan bu iki sütun okunmaz
+ *     (sunucu eski sütunlara düşer, değerler null).
  *
  * ⚠️ Panel kopyaları (panelde değişirse burası da değişir):
  *   - `splitVatIncluded` ↔ panel `lib/individual-billing.ts` splitVatIncluded (testler aynı örnekleri kullanır:
  *     web-payments.test.ts ↔ panel scripts/individual-billing.test.ts).
  *   - `isWellFormedWebOrderId` ↔ panel `lib/individual-web-payment.ts` (420 `provider_order_id` kısıtı).
  *   - Durum / sonuç değerleri ↔ 420 `individual_web_payments.status` + `settle_outcome` kısıtları ve
- *     `individual_refund_web_payment` dönüşü.
+ *     `individual_refund_web_payment` dönüşü; devir ↔ 421 `individual_apply_store_subscription` (MS6).
  */
 import { addMonthsKey, isMonthKey, monthOfDay } from "@/lib/domain/costs/months";
 import { todayIso } from "@/lib/domain/institutions/rules";
@@ -76,11 +79,13 @@ export function isWebPaymentFilter(value: unknown): value is WebPaymentFilter {
 }
 
 /**
- * İade edilmişse "İade edildi"; hak verilmişse "Hak verildi"; değilse "İade gerekir". Ödenmiş ama sonucu boş ya da
- * bilinmeyen satır da "İade gerekir" sayılır (420 her ödemede sonucu yazar; yazmadıysa bir insan baksın).
+ * İade edilmişse "İade edildi"; dönemi mağaza aboneliğine devredilmişse (MS6) "İade gerekir"; hak verilmişse "Hak
+ * verildi"; değilse "İade gerekir". Ödenmiş ama sonucu boş ya da bilinmeyen satır da "İade gerekir" sayılır (420 her
+ * ödemede sonucu yazar; yazmadıysa bir insan baksın).
  */
-export function webPaymentState(status: string, settleOutcome: string | null): WebPaymentState {
+export function webPaymentState(status: string, settleOutcome: string | null, takeoverAt: string | null = null): WebPaymentState {
   if (status === "refunded") return "refunded";
+  if (takeoverAt) return "needs_refund";
   return isGrantedOutcome(settleOutcome) ? "granted" : "needs_refund";
 }
 
@@ -135,6 +140,18 @@ export interface WebPaymentRow {
   paid_at: string | null;
   refunded_at: string | null;
   refunded_by: string | null;
+  /** 421 (MS6): mağaza aboneliği bu ödemenin dönemini devraldığı an; 421 yoksa ya da devir yoksa null. */
+  takeover_at: string | null;
+  /** 421 (MS6): kullanılmayan gün oranında önerilen iade, kuruş; 421 yoksa ya da devir yoksa null. */
+  refund_suggested_kurus: number | null;
+}
+
+/** 421 sütunları olmadan okunan satır (panel 421 uygulanmadan önce). */
+export type WebPaymentRow420 = Omit<WebPaymentRow, "takeover_at" | "refund_suggested_kurus">;
+
+/** 421 yokken okunan satıra devir alanlarını boş ekler. */
+export function withoutTakeover(row: WebPaymentRow420): WebPaymentRow {
+  return { ...row, takeover_at: null, refund_suggested_kurus: null };
 }
 
 /** Edoras `students` satırı (ad için). */
@@ -214,13 +231,15 @@ export function buildWebPayments(
         vatRatePercent: row.vat_rate_percent,
         status: row.status as ListedPaymentStatus,
         settleOutcome: isGrantedOutcome(row.settle_outcome) || isNoGrantOutcome(row.settle_outcome) ? row.settle_outcome : null,
-        state: webPaymentState(row.status, row.settle_outcome),
+        state: webPaymentState(row.status, row.settle_outcome, row.takeover_at),
         periodStart: row.period_start,
         periodEnd: row.period_end,
         hasPeriod: row.subscription_id !== null,
         otherPaidOnPeriod: others,
         refundedAt: row.refunded_at,
         refundedBy: row.refunded_by,
+        takeoverAt: row.takeover_at,
+        refundSuggestedKurus: row.takeover_at ? row.refund_suggested_kurus : null,
       };
     });
 }
@@ -291,11 +310,13 @@ export const WEB_PAYMENT_EXCEL_HEADER = [
   "Çekilen tutar (TL)",
   "Durum",
   "İade tarihi",
+  "Önerilen iade (TL)",
 ] as const;
 
 /**
  * Bir ödeme → muhasebe satırı. KDV ayrımı satış fiyatından (KDV dahil `amount_kurus`, satış anındaki oran); çekilen
- * tutar ayrı sütunda (sağlayıcının bildirdiği, fiyattan farklı olabilir). Metin hücreleri `toCsv` formül kaçışından geçer.
+ * tutar ayrı sütunda (sağlayıcının bildirdiği, fiyattan farklı olabilir). "Önerilen iade" yalnız mağazaya devredilen
+ * ödemede (MS6; kısmi iade olabilir) dolu. Metin hücreleri `toCsv` formül kaçışından geçer.
  */
 export function webPaymentExcelRow(p: WebPayment): CsvCell[] {
   const { netKurus, vatKurus } = splitVatIncluded(p.amountKurus, p.vatRatePercent);
@@ -315,6 +336,7 @@ export function webPaymentExcelRow(p: WebPayment): CsvCell[] {
     kurusToExcel(p.paidTotalKurus),
     WEB_PAYMENT_STATE_LABELS[p.state],
     formatIstanbulDateTime(p.refundedAt),
+    kurusToExcel(p.refundSuggestedKurus),
   ];
 }
 

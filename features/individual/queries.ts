@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { usePermissions } from "@/features/auth";
+import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import { parsePeriodParam, periodToRange } from "@/lib/utils/date";
 import { individualApi } from "./api";
 
@@ -12,6 +13,8 @@ export const individualKeys = {
   campaignCodes: () => [...individualKeys.all, "campaign-codes"] as const,
   channelReport: (from: string, to: string) => [...individualKeys.all, "channel-report", from, to] as const,
   webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
+  storeSubscriptions: (q: StoreSubscriptionQuery) =>
+    [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
 };
 
 /** Bireysel ekranları yalnız ADMIN: yetkisiz kullanıcı için istek atılmaz (uçlar da CRM_AGENT'a 403 döner). */
@@ -62,6 +65,18 @@ export function useWebPayments(month: string) {
   return useQuery({
     queryKey: individualKeys.webPayments(month),
     queryFn: ({ signal }) => individualApi.webPayments(month, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30 * 1000,
+  });
+}
+
+/** AI Koç mağaza abonelikleri: süzgeç + sayfa sunucuda (MC2); sayfa değişirken eski sayfa ekranda kalır. */
+export function useStoreSubscriptions(query: StoreSubscriptionQuery) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.storeSubscriptions(query),
+    queryFn: ({ signal }) => individualApi.storeSubscriptions(query, signal),
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,

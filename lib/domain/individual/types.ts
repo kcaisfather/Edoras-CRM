@@ -2,6 +2,14 @@
 import type { CampaignCodeStatus, CampaignOwnerType, ReferralSource } from "./campaign-codes";
 import type { ChannelReferralItem, DayRange, HeardFromItem } from "./channel-report";
 import type { ListedPaymentStatus, SettleOutcome, WebPaymentFilter, WebPaymentState } from "./web-payments";
+import type {
+  StoreBinding,
+  StoreGroup,
+  StoreGroupFilter,
+  StorePlatform,
+  StoreStatus,
+  StoreSubscriptionQuery,
+} from "./store-subscriptions";
 
 /** GET /api/individual/campaign-codes satırı (en yeni üstte). */
 export interface CampaignCode {
@@ -60,6 +68,10 @@ export interface WebPayment {
   otherPaidOnPeriod: number;
   refundedAt: string | null;
   refundedBy: string | null;
+  /** MS6 (panel 421): mağaza aboneliği bu ödemenin dönemini devraldığı an; yoksa null. */
+  takeoverAt: string | null;
+  /** MS6: kullanılmayan gün oranında önerilen iade, kuruş (yalnız devirde dolu). */
+  refundSuggestedKurus: number | null;
 }
 
 /** GET /api/individual/web-payments?month=YYYY-MM — ayın bütün ödenmiş / iade satırları (durum süzgeci istemcide). */
@@ -67,4 +79,34 @@ export interface WebPaymentList {
   month: string;
   items: WebPayment[];
   counts: Record<WebPaymentFilter, number>;
+}
+
+/** GET /api/individual/store-subscriptions satırı — AI Koç mağaza aboneliği (Edoras 403 + 421; salt okunur). */
+export interface StoreSubscription {
+  id: string;
+  platform: StorePlatform;
+  productId: string;
+  productLabel: string;
+  status: StoreStatus;
+  group: StoreGroup;
+  binding: StoreBinding;
+  /** Bağlı hesabın (ya da çift abonelikte sahibin) öğrenci adı; bulunamazsa null. */
+  studentName: string | null;
+  periodEnd: string | null;
+  /** Otomatik yenileme açık mı; false = iptal edildi (dönem sonunda biter); bilinmiyorsa null. */
+  autoRenew: boolean | null;
+  sandbox: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Durumun mağazadan en son okunduğu an. */
+  syncedAt: string | null;
+}
+
+/** GET /api/individual/store-subscriptions?group&platform&sandbox&page — bir sayfa + grup sayıları. */
+export interface StoreSubscriptionList {
+  query: StoreSubscriptionQuery;
+  items: StoreSubscription[];
+  /** Grup sayıları (platform + deneme süzgeciyle); `all` = dördünün toplamı. */
+  counts: Record<StoreGroupFilter, number>;
+  pageSize: number;
 }

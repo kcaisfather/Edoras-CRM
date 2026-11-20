@@ -42,7 +42,22 @@ import {
   type ObjectionRow,
 } from "@/lib/domain/question-pool/objections";
 import { QUESTION_PROGRAMS, type QuestionProgram } from "@/lib/domain/question-pool/rules";
-import type { PeriodChainRow, StudentNameRow, WebPaymentRow } from "@/lib/domain/individual/web-payments";
+import {
+  STORE_PLATFORMS,
+  storeGroupWhere,
+  storePageRange,
+  type StoreGroup,
+  type StoreGroupFilter,
+  type StoreSubscriptionQuery,
+  type StoreSubscriptionRow,
+} from "@/lib/domain/individual/store-subscriptions";
+import {
+  withoutTakeover,
+  type PeriodChainRow,
+  type StudentNameRow,
+  type WebPaymentRow,
+  type WebPaymentRow420,
+} from "@/lib/domain/individual/web-payments";
 import type { Compensator } from "./compensation";
 
 /**
@@ -1000,24 +1015,48 @@ export async function getEdorasCampaignCodesByIds(ids: string[]): Promise<Edoras
 // (420 `individual_web_payments_paid_idx` kısmi indeksi), öğrenci adı (`students.user_id`), aynı döneme bağlı ödemeler
 // (`user_id` indeksiyle; `subscription_id` üzerinde indeks yok). Yazma YALNIZ iade fonksiyonu (satırı CRM yazmaz).
 
-// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar).
+// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar). İkincisi 421'in iki sütunu (MS6 devir)
+// olmadan: 421 uygulanmadan sütun yok → 42703; o zaman 420 sütunlarıyla yeniden okunur, devir alanları boş kalır.
 const WEB_PAYMENT_COLUMNS =
+  "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by, takeover_at, refund_suggested_kurus";
+const WEB_PAYMENT_COLUMNS_420 =
   "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by";
+
+/** PostgREST "sütun yok" (42703) → dbError gerekçesi; yalnız eksik migration'a düşmek için kullanılır. */
+function isMissingColumn(err: unknown): boolean {
+  return err instanceof HttpError && err.reason === "db:42703";
+}
 
 /** Ödenmiş + iade edilmiş web ödemeleri, `paid_at` ∈ [start, end), en yeni üstte. */
 export async function listEdorasWebPaymentsPaidBetween(start: string, end: string): Promise<WebPaymentRow[]> {
   const db = getEdorasAdminClient();
-  return fetchAll<WebPaymentRow>((a, b) =>
-    db
-      .from("individual_web_payments")
-      .select(WEB_PAYMENT_COLUMNS)
-      .in("status", ["paid", "refunded"])
-      .gte("paid_at", start)
-      .lt("paid_at", end)
-      .order("paid_at", { ascending: false })
-      .order("id")
-      .range(a, b)
-  );
+  try {
+    return await fetchAll<WebPaymentRow>((a, b) =>
+      db
+        .from("individual_web_payments")
+        .select(WEB_PAYMENT_COLUMNS)
+        .in("status", ["paid", "refunded"])
+        .gte("paid_at", start)
+        .lt("paid_at", end)
+        .order("paid_at", { ascending: false })
+        .order("id")
+        .range(a, b)
+    );
+  } catch (err) {
+    if (!isMissingColumn(err)) throw err;
+    const rows = await fetchAll<WebPaymentRow420>((a, b) =>
+      db
+        .from("individual_web_payments")
+        .select(WEB_PAYMENT_COLUMNS_420)
+        .in("status", ["paid", "refunded"])
+        .gte("paid_at", start)
+        .lt("paid_at", end)
+        .order("paid_at", { ascending: false })
+        .order("id")
+        .range(a, b)
+    );
+    return rows.map(withoutTakeover);
+  }
 }
 
 /** Hesap kimlikleri → öğrenci adları (`students.user_id`; bir hesabın birden çok satırı olabilir). 200'erli parçalar. */
@@ -1067,4 +1106,70 @@ export async function refundEdorasWebPayment(orderId: string, actor: string): Pr
   });
   if (error) throw dbError(error);
   return data;
+}
+
+// --- Bireysel (B2C): AI Koç mağaza abonelikleri (Edoras 403 + migration 421) — CRM "Mağaza" sekmesi, SALT OKUMA ---
+//
+// ⚠️ `individual_subscriptions` canlıda VAR (403/404) ama 421 sütunları (`environment`, `auto_renew`, `claimed_user_id`,
+// `store_synced_at`) 421 uygulanmadan YOK → PostgREST 42703; burada 503 CONFIG_MISSING'e çevrilir, ekran "henüz kurulmadı"
+// der. Sorgu sayısı sayfadaki satırdan bağımsız: dört grup sayısı (head) + bir sayfa + öğrenci adları (200'erli).
+// Sıralama `updated_at desc` için indeks yok (403'te yalnız `(user_id, updated_at desc)`); tablo hesap başına birkaç satır
+// (10 bin abonede ~15 bin satır) — tam tarama + sıralama küçük. CRM bu tabloya YAZMAZ.
+
+const STORE_SUBSCRIPTION_COLUMNS =
+  "id, user_id, claimed_user_id, platform, product_id, status, current_period_end, auto_renew, environment, created_at, updated_at, store_synced_at";
+
+/** 421 sütunu yoksa anlaşılır 503 (ekranda "henüz kurulmadı"); diğer hatalar olduğu gibi. */
+function storeSchemaError(err: unknown): unknown {
+  return isMissingColumn(err) ? new HttpError(503, "CONFIG_MISSING", undefined, "schema:42703") : err;
+}
+
+/** Platform + deneme ortamı + grup süzgecinin değerleri (iki sorguda aynı; hepsi `and`). */
+function storeFilterSpec(q: Pick<StoreSubscriptionQuery, "platform" | "includeSandbox">, group: StoreGroupFilter) {
+  const where = storeGroupWhere(group);
+  return {
+    platforms: q.platform === "all" ? [...STORE_PLATFORMS] : [q.platform],
+    productionOnly: !q.includeSandbox,
+    statuses: where.statuses ? [...where.statuses] : null,
+    bound: where.bound,
+  };
+}
+
+/** Dört grubun sayısı (platform + deneme süzgeciyle). */
+export async function countEdorasStoreSubscriptionGroups(
+  q: Pick<StoreSubscriptionQuery, "platform" | "includeSandbox">
+): Promise<Record<StoreGroup, number>> {
+  const db = getEdorasAdminClient();
+  const count = async (group: StoreGroup): Promise<number> => {
+    const f = storeFilterSpec(q, group);
+    let query = db.from("individual_subscriptions").select("id", { count: "exact", head: true }).in("platform", f.platforms);
+    if (f.productionOnly) query = query.eq("environment", "production");
+    if (f.statuses) query = query.in("status", f.statuses);
+    if (f.bound === true) query = query.not("user_id", "is", null);
+    if (f.bound === false) query = query.is("user_id", null);
+    const { count: n, error } = await query;
+    if (error) throw storeSchemaError(dbError(error));
+    return n ?? 0;
+  };
+  const [live, unbound, refunded, expired] = await Promise.all([
+    count("live"),
+    count("unbound"),
+    count("refunded"),
+    count("expired"),
+  ]);
+  return { live, unbound, refunded, expired };
+}
+
+/** Bir sayfa mağaza aboneliği: son güncellenen üstte (eşitlikte kimlik sırası, kararlı sayfalama). */
+export async function listEdorasStoreSubscriptionsPage(q: StoreSubscriptionQuery, pageSize: number): Promise<StoreSubscriptionRow[]> {
+  const { from, to } = storePageRange(q.page, pageSize);
+  const f = storeFilterSpec(q, q.group);
+  let query = getEdorasAdminClient().from("individual_subscriptions").select(STORE_SUBSCRIPTION_COLUMNS).in("platform", f.platforms);
+  if (f.productionOnly) query = query.eq("environment", "production");
+  if (f.statuses) query = query.in("status", f.statuses);
+  if (f.bound === true) query = query.not("user_id", "is", null);
+  if (f.bound === false) query = query.is("user_id", null);
+  const { data, error } = await query.order("updated_at", { ascending: false }).order("id").range(from, to);
+  if (error) throw storeSchemaError(dbError(error));
+  return (data ?? []) as StoreSubscriptionRow[];
 }

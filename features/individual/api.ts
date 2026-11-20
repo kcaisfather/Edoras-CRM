@@ -1,11 +1,12 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import { isApiErrorCode } from "@/lib/api/error-codes";
 import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
-import type { CampaignCode, ChannelReport, WebPaymentList } from "@/lib/domain/individual/types";
+import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
+import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
 
 /**
- * Bireysel (B2C) uçları — hepsi yalnız ADMIN. Veri Edoras'ta (panel migration 418 / 420).
+ * Bireysel (B2C) uçları — hepsi yalnız ADMIN. Veri Edoras'ta (panel migration 418 / 420 / 421).
  *   GET  /api/individual/campaign-codes          → CampaignCode[] (en yeni üstte, kod başına kayıt sayısı)
  *   POST /api/individual/campaign-codes          → CampaignCode (409 CAMPAIGN_CODE_TAKEN)
  *   PATCH /api/individual/campaign-codes/{id}    → CampaignCode ({ disabled } = Kapat / Yeniden aç)
@@ -13,6 +14,7 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/web-payments?month      → WebPaymentList (AI Koç web ödemeleri, en yeni üstte)
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
  *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult ("İade edildi" işareti)
+ *   GET  /api/individual/store-subscriptions?group&platform&sandbox&page → StoreSubscriptionList (salt okunur)
  */
 export const individualApi = {
   campaignCodes: (signal?: AbortSignal) => apiRequest<CampaignCode[]>("/api/individual/campaign-codes", { signal }),
@@ -26,6 +28,15 @@ export const individualApi = {
     }),
   webPayments: (month: string, signal?: AbortSignal) =>
     apiRequest<WebPaymentList>(`/api/individual/web-payments?month=${encodeURIComponent(month)}`, { signal }),
+  storeSubscriptions: (q: StoreSubscriptionQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({
+      group: q.group,
+      platform: q.platform,
+      sandbox: q.includeSandbox ? "1" : "0",
+      page: String(q.page),
+    });
+    return apiRequest<StoreSubscriptionList>(`/api/individual/store-subscriptions?${params.toString()}`, { signal });
+  },
   markWebPaymentRefunded: (orderId: string) =>
     apiRequest<RefundResult>(`/api/individual/web-payments/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
   /** Muhasebe dosyası (Blob, Excel TR CSV). Hata gövdesi { error: { code } } ise ApiError olarak atılır. */

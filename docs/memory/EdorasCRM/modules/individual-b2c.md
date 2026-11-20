@@ -1,4 +1,4 @@
-# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri
+# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri + Mağaza abonelikleri
 
 B2C görev 93'ün CRM tarafı (19.11 grill KA4 / KA8 / KA12). Menüde **Bireysel** grubu, yalnız ADMIN. Panel tarafı: YKS
 deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, migration `418_class_join_codes_and_referrals.sql`.
@@ -50,11 +50,17 @@ Panel tarafı: YKS `supabase/migrations/420_individual_web_payments.sql`, kurall
   çekilen tutar (fiyattan farklıysa sarı), dönem, durum.
 - **Durum:** `refunded` → İade edildi; `settle_outcome` `started / extended / replaced_gift` → Hak verildi; `store_conflict /
   account_gone / amount_mismatch` (ve boş / bilinmeyen sonuç) → **İade gerekir** (kırmızı rozet + neden; ayda varsa üstte uyarı).
+- **Mağazaya devir (MS6, panel 421, 2026-11-20):** web dönemi sürerken mağaza aboneliği gelirse panel ödemeye `takeover_at` +
+  kullanılmayan gün oranında `refund_suggested_kurus` yazar → satır **İade gerekir** ("{tarih} tarihinde mağaza aboneliğine
+  geçti · önerilen iade ₺X"), uyarı sayısına girer. İade penceresi bu satırda "dönem kapanır" demez (dönem zaten kapalı,
+  öğrenci mağaza aboneliğiyle kullanıyor; işaret erişimi değiştirmez) ve önerilen tutarı yazar (kısmi iade olabilir).
+  **421 uygulanmadan** iki sütun yok → ilk okuma 42703 → 420 sütunlarıyla yeniden okunur, devir alanları boş
+  (`listEdorasWebPaymentsPaidBetween` + `withoutTakeover`; sayfa bozulmaz).
 - **Sorgu sayısı satırdan bağımsız:** ödemeler (420 `paid_idx` kısmi indeksi) + öğrenci adları (200'erli `in`) + aynı döneme
   bağlı ödemeler (200'erli, `user_id` indeksiyle — `subscription_id`'de indeks yok; zincir aynı kişinin ödemeleridir).
 - **Muhasebe dosyası (Excel):** `GET /api/individual/web-payments/export?month&state` → Excel TR CSV (`;` + BOM, `toCsv`),
   ekrandaki süzgeçle; bir ödeme bir satır: tarih, sipariş no, ödeyen ad / e-posta / telefon (boşluklu, baştaki 0 kalsın) /
-  il / ilçe, ürün, KDV dahil, KDV oranı, net, KDV, çekilen, durum, iade tarihi. KDV ayrımı KDV dahil fiyattan, satış anındaki
+  il / ilçe, ürün, KDV dahil, KDV oranı, net, KDV, çekilen, durum, iade tarihi, **önerilen iade** (yalnız mağazaya devirde). KDV ayrımı KDV dahil fiyattan, satış anındaki
   oranla: **`splitVatIncluded` panelle BİREBİR** (`lib/domain/individual/web-payments.ts` ↔ panel `lib/individual-billing.ts`;
   testler aynı örnekler: 35 000 → 29 167 + 5 833, 90 000 → 75 000 + 15 000).
 - **"İade edildi olarak işaretle"** (yalnız `paid` satır): onay penceresi — iade PayTR panelinden ELLE yapılır; işaret
@@ -65,13 +71,50 @@ Panel tarafı: YKS `supabase/migrations/420_individual_web_payments.sql`, kurall
   (`refundOutcomeMessage`). İşlem kaydı yalnız `refunded`'da: `WEB_PAYMENT_REFUND_MARKED`, tür `web_payment`, etiket = sipariş
   no, ayrıntı yalnız `accessClosed` (ödeyenin / öğrencinin kişisel verisi yazılmaz). Geri alma yok.
 
+## Mağaza abonelikleri (`/individual/web-payments?tab=store`)
+
+AI Koç'un uygulama içi (App Store / Google Play) abonelikleri — B2C mağaza grill'i MS8 + CRM sekmesi MC1–MC3 (2026-11-20).
+**SALT OKUNUR:** düğme yok, CRM bu tabloya yazmaz; durumu panelin bireysel sunucusu (Apple / Google bildirimi + uygulamadaki
+"Satın al / Geri yükle") yazar. Panel tarafı: YKS `supabase/migrations/421_individual_store_subscriptions.sql`, kurallar
+`lib/individual-store-billing.ts`.
+
+> ⚠️ **2026-11-20: kodlandı, commit'siz** (dal `b2c-kampanya-kodlari`). Tablo `individual_subscriptions` canlıda VAR (403/404),
+> ama **421 sütunları yok** → PostgREST 42703 → burada 503 CONFIG_MISSING → ekranda "Mağaza abonelikleri henüz kurulmadı"
+> (`storeSchemaError`). Genel `mapDbError` 42703'ü 500 yapar; bu dönüşüm yalnız bu okumada. Yayın sırası: panel 416 → 417 →
+> 418 → 420 → 421 → CRM push.
+
+- **Sekme:** sayfa `?tab=web|store` (varsayılan web). Radix Tabs `activationMode="manual"`: sekme URL'yi değiştirdiği için ok
+  tuşu yalnız odaklar, Enter / Boşluk seçer. Etkin olmayan sekme bağlanmaz → istek de atılmaz.
+- **Satır** = bir ios|android aboneliği (web / hediye satırı yok). Sütunlar: platform (App Store / Google Play + "Deneme"
+  rozeti = `environment='sandbox'`), öğrenci (`user_id` ya da çift abonelikte `claimed_user_id` sahibinin adı; ikisi de boşsa
+  "Hesaba bağlı değil"), ürün (`edoras_ai_koc_aylik/3ay` → "AI Koç · 1/3 ay", bilinmeyen ham), durum, yenileme (`auto_renew`:
+  Açık / "İptal edildi · dönem sonunda biter" / Kapalı / —), dönem sonu, ilk kayıt, son eşitleme (`store_synced_at`).
+- **Grup (MC1):** Etkin = `active|grace` + `user_id` dolu · **Bağlanamadı** = `active|grace` + `user_id` BOŞ (çift abonelik
+  `claimed_user_id` ya da hesap silinmiş / hesaba bağlanamamış — veriden ayırt edilemez; para alınıyor, AI Koç açılmıyor →
+  üstte kırmızı uyarı; Google çifti 3 günde kendisi iade eder, Apple'da öğrenci Apple'dan ister) · İade edildi · Bitti. Dört grup
+  ayrık ve kapsayıcı (`storeGroup` ↔ `storeGroupWhere`, testte her durum × bağ birleşimi denetlenir). Ek süre (`grace`)
+  satırında "Tahsilat düştü: 3 gün ek süre, erişim açık".
+- **Süzgeç SUNUCUDA (MC2):** `GET /api/individual/store-subscriptions?group=live|unbound|refunded|expired|all&platform=all|ios|
+  android&sandbox=0|1&page=0…` (bozuk değer 400; sayfa ≤ 999). URL'de `sgroup`, `platform`, `sandbox`, `spage` (Web
+  sekmesinin `month` / `state`'iyle çakışmaz); süzgeç değişince ilk sayfa. Deneme satırları varsayılan GİZLİ. Sayfa 100, son
+  güncellenen üstte (`updated_at desc, id`).
+- **Sorgu sayısı satırdan bağımsız:** dört grup sayımı (head, paralel) + bir sayfa + öğrenci adları (200'erli). `updated_at`
+  sıralaması için indeks yok (403'te yalnız `(user_id, updated_at desc)`); tablo hesap başına birkaç satır → tam tarama küçük.
+- **Excel YOK (MC3):** tutar bu tabloda değil; mağaza gelirinin raporu ve faturası App Store Connect / Play Console'da.
+- Saf kurallar `lib/domain/individual/store-subscriptions.ts` (testli; ürün kimlikleri panel `AI_COACH_WEB_PRODUCTS` kopyası),
+  okuma `lib/server/edoras.ts` sonunda, bileşenler `StoreSubscriptionsTab` + `StoreSubscriptionsTable`.
+
 ## Dosyalar
 
-`lib/domain/individual/{campaign-codes,channel-report,web-payments,schemas,types}.ts` · `lib/server/individual.ts` (+ Edoras erişimi
+`lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,schemas,types}.ts` · `lib/server/individual.ts` (+ Edoras erişimi
 `lib/server/edoras.ts` sonunda) · `app/api/individual/**` · `features/individual/` · `app/individual/**` · metinler
 `messages/features/individual.tr.json` (`individual.*`).
 
 ## Açık
+
+- **Kısmi iade tutarı kaydedilmiyor:** mağazaya devirde önerilen iade kısmi olabilir, ama "İade edildi" işareti yalnız durumu
+  yazar (420 `individual_refund_web_payment` tutar almaz) → Excel'de "İade edildi" satırının gerçekte ne kadar iade edildiği
+  yok (yalnız "Önerilen iade"). Gerekirse 420/421'e `refunded_kurus` + fonksiyona parametre (şema kararı, kullanıcıda).
 
 - Kodun adı / sahibi / son günü sonradan düzenlenemez (karar yok; gerekirse kapat + yeni kod).
 - B2C 77c "Öğretmenler" sayfası ayrı iş; aynı **Bireysel** menü grubuna girmesi düşünüldü.

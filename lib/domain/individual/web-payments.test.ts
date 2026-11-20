@@ -19,6 +19,7 @@ import {
   webPaymentExportFilename,
   webPaymentMonthBounds,
   webPaymentState,
+  withoutTakeover,
   type PeriodChainRow,
   type WebPaymentRow,
 } from "./web-payments";
@@ -44,6 +45,8 @@ const row = (over: Partial<WebPaymentRow> = {}): WebPaymentRow => ({
   paid_at: "2026-11-19T11:05:00Z",
   refunded_at: null,
   refunded_by: null,
+  takeover_at: null,
+  refund_suggested_kurus: null,
   ...over,
 });
 
@@ -108,6 +111,12 @@ describe("durum", () => {
   it("ödenmiş ama sonucu boş / bilinmeyen satır bir insan baksın diye 'iade gerekir'", () => {
     expect(webPaymentState("paid", null)).toBe("needs_refund");
     expect(webPaymentState("paid", "yeni_bir_sonuc")).toBe("needs_refund");
+  });
+  it("MS6: dönemi mağaza aboneliğine devredilen hak verilmiş ödeme 'iade gerekir'; iade işaretlenince 'iade edildi'", () => {
+    expect(webPaymentState("paid", "started", "2026-11-25T09:00:00Z")).toBe("needs_refund");
+    expect(webPaymentState("paid", "extended", "2026-11-25T09:00:00Z")).toBe("needs_refund");
+    expect(webPaymentState("refunded", "started", "2026-11-25T09:00:00Z")).toBe("refunded");
+    expect(webPaymentState("paid", "started", null)).toBe("granted");
   });
   it("süzgeç değerleri", () => {
     expect(isWebPaymentFilter("all")).toBe(true);
@@ -177,6 +186,23 @@ describe("buildWebPayments", () => {
     expect(c.otherPaidOnPeriod).toBe(0);
   });
 
+  it("MS6 devri: önerilen iade yalnız devirde taşınır; 421 yokken (withoutTakeover) devir alanları boş", () => {
+    const [taken, plain] = buildWebPayments(
+      [
+        row({ provider_order_id: "ORDERTAKE1", takeover_at: "2026-11-25T09:00:00Z", refund_suggested_kurus: 28_000, paid_at: "2026-11-20T08:00:00Z" }),
+        row({ provider_order_id: "ORDERPLAIN", refund_suggested_kurus: 9_999, paid_at: "2026-11-19T08:00:00Z" }),
+      ],
+      names,
+      []
+    );
+    expect(taken).toMatchObject({ state: "needs_refund", takeoverAt: "2026-11-25T09:00:00Z", refundSuggestedKurus: 28_000 });
+    // Devir yoksa sütunda değer olsa bile gösterilmez (yalnız 421 fonksiyonu ikisini birlikte yazar).
+    expect(plain).toMatchObject({ state: "granted", takeoverAt: null, refundSuggestedKurus: null });
+
+    const { takeover_at: _t, refund_suggested_kurus: _r, ...old } = row();
+    expect(withoutTakeover(old)).toEqual(row());
+  });
+
   it("durum sayıları ve süzgeç", () => {
     const items = buildWebPayments(
       [
@@ -231,6 +257,7 @@ describe("muhasebe dosyası (Excel)", () => {
       "350,00",
       "Hak verildi",
       "",
+      "",
     ]);
   });
 
@@ -250,7 +277,18 @@ describe("muhasebe dosyası (Excel)", () => {
       []
     );
     const cells = webPaymentExcelRow(refunded);
-    expect(cells.slice(7)).toEqual(["AI Koç · 3 ay", "900,00", 20, "750,00", "150,00", "450,00", "İade edildi", "20.11.2026 10:00"]);
+    expect(cells.slice(7)).toEqual(["AI Koç · 3 ay", "900,00", 20, "750,00", "150,00", "450,00", "İade edildi", "20.11.2026 10:00", ""]);
+  });
+
+  it("MS6 devri: durum 'İade gerekir', önerilen iade son sütunda", () => {
+    const [taken] = buildWebPayments(
+      [row({ takeover_at: "2026-11-25T09:00:00Z", refund_suggested_kurus: 28_000 })],
+      new Map(),
+      []
+    );
+    const cells = webPaymentExcelRow(taken);
+    expect(cells).toHaveLength(WEB_PAYMENT_EXCEL_HEADER.length);
+    expect(cells.slice(-3)).toEqual(["İade gerekir", "", "280,00"]);
   });
 
   it("ödeyen adı formül gibi başlasa da dosyada metin kalır (csv kaçışı)", () => {

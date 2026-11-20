@@ -7,6 +7,7 @@ import { QueryErrorState } from "@/components/query-error-state";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MonthPicker, useMonthParam } from "@/features/costs";
 import { apiErrorCode } from "@/lib/api/errors";
 import type { WebPayment } from "@/lib/domain/individual/types";
@@ -15,22 +16,59 @@ import { useUrlParam } from "@/lib/hooks/use-url-param";
 import { cn } from "@/lib/utils";
 import { useWebPayments } from "../queries";
 import { IndividualAccessGuard } from "./IndividualAccessGuard";
+import { StoreSubscriptionsTab } from "./StoreSubscriptionsTab";
 import { WebPaymentRefundDialog } from "./WebPaymentRefundDialog";
 import { WebPaymentsExportButton } from "./WebPaymentsExportButton";
 import { WebPaymentsTable } from "./WebPaymentsTable";
 import { formatKurus } from "./format";
 
 /**
- * Bireysel → Web ödemeleri (B2C ödeme grill'i OD4 + V5): AI Koç'un uygulama dışı ödeme sayfasından gelen ödenmiş ve iade
- * edilmiş ödemeler. Ay (ödenme anının İstanbul ayı) + durum süzgeci URL'de; muhasebe dosyası (Excel) süzülmüş listeyi
- * indirir; ödenmiş satırda "İade edildi olarak işaretle". Yalnız ADMIN (menü, sayfa kapısı ve uçlar). Panel migration 420
- * uygulanmadan "henüz kurulmadı" görünür. useSearchParams kullanır: sayfası <Suspense> ile sarılı.
+ * Bireysel → Web ödemeleri, iki sekme (URL `?tab=store`; varsayılan web):
+ *   • Web ödemeleri (B2C ödeme grill'i OD4 + V5): AI Koç'un uygulama dışı ödeme sayfasından gelen ödenmiş ve iade edilmiş
+ *     ödemeler. Ay (ödenme anının İstanbul ayı) + durum süzgeci URL'de; muhasebe dosyası (Excel) süzülmüş listeyi indirir;
+ *     ödenmiş satırda "İade edildi olarak işaretle". Panel migration 420 uygulanmadan "henüz kurulmadı" görünür.
+ *   • Mağaza abonelikleri (MS8): App Store / Google Play abonelikleri, salt okunur (StoreSubscriptionsTab; 421).
+ * Yalnız ADMIN (menü, sayfa kapısı ve uçlar). Sekme seçimi URL'yi değiştirdiği için ok tuşu sekmeyi yalnız odaklar,
+ * Enter / Boşluk seçer (`activationMode="manual"`). Etkin olmayan sekmenin içeriği bağlanmaz (isteği de atılmaz).
+ * useSearchParams kullanır: sayfası <Suspense> ile sarılı.
  */
 export function WebPaymentsPage() {
   return (
     <IndividualAccessGuard>
-      <WebPaymentsContent />
+      <PaymentsTabs />
     </IndividualAccessGuard>
+  );
+}
+
+const PAYMENT_TABS = ["web", "store"] as const;
+type PaymentTab = (typeof PAYMENT_TABS)[number];
+
+function PaymentsTabs() {
+  const t = useTranslations("individual.webPayments");
+  const [tabParam, setTab] = useUrlParam("tab", "web");
+  const tab: PaymentTab = (PAYMENT_TABS as readonly string[]).includes(tabParam) ? (tabParam as PaymentTab) : "web";
+
+  return (
+    <div className="space-y-4">
+      <h1 id="web-payments-title" className="text-2xl font-bold tracking-tight">
+        {t("title")}
+      </h1>
+      <Tabs value={tab} onValueChange={setTab} activationMode="manual" className="gap-4">
+        <TabsList aria-label={t("tabs.label")} className="h-10 max-w-full overflow-x-auto">
+          {PAYMENT_TABS.map((value) => (
+            <TabsTrigger key={value} value={value} className="flex-none px-3 sm:px-4">
+              {t(`tabs.${value}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="web">
+          <WebPaymentsContent />
+        </TabsContent>
+        <TabsContent value="store">
+          <StoreSubscriptionsTab />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
@@ -56,12 +94,7 @@ function WebPaymentsContent() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 id="web-payments-title" className="text-2xl font-bold tracking-tight">
-          {t("title")}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t("description")}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{t("description")}</p>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

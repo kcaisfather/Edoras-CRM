@@ -258,7 +258,7 @@
     "individualChannelReport": "Kanal Raporu",
     "individualChannelReportDescription": "Bireysel kayıtları kim getirdi ve \"Nereden duydun?\" dağılımı",
     "individualWebPayments": "Web Ödemeleri",
-    "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası ve iade işareti"
+    "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası, iade işareti ve mağaza abonelikleri"
   },
   "shell": {
     "infoTip": {

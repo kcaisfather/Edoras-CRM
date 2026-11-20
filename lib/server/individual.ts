@@ -13,7 +13,14 @@ import {
   type DayRange,
 } from "@/lib/domain/individual/channel-report";
 import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
-import type { CampaignCode, ChannelReport, WebPaymentList } from "@/lib/domain/individual/types";
+import {
+  STORE_PAGE_SIZE,
+  buildStoreSubscriptions,
+  storeGroupCounts,
+  storeOwnerIds,
+  type StoreSubscriptionQuery,
+} from "@/lib/domain/individual/store-subscriptions";
+import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import {
   WEB_PAYMENT_EXCEL_HEADER,
   buildWebPayments,
@@ -30,6 +37,7 @@ import {
 import type { CsvCell } from "@/lib/utils/csv";
 import { recordAudit } from "./audit";
 import {
+  countEdorasStoreSubscriptionGroups,
   getEdorasCampaignCode,
   getEdorasCampaignCodesByIds,
   getEdorasInstitutionNames,
@@ -40,6 +48,7 @@ import {
   listEdorasPaidWebPaymentChains,
   listEdorasReferralsBetween,
   listEdorasSignupSourcesBetween,
+  listEdorasStoreSubscriptionsPage,
   listEdorasWebPaymentsPaidBetween,
   refundEdorasWebPayment,
   setEdorasCampaignCodeDisabled,
@@ -197,4 +206,25 @@ export async function markWebPaymentRefunded(orderId: string, staff: StaffContex
     });
   }
   return result;
+}
+
+// --- AI Koç mağaza abonelikleri (panel 403 + 421; MS8 "Mağaza" sekmesi, SALT OKUMA) ---
+
+/**
+ * Bir sayfa mağaza aboneliği + grup sayıları (MC2: süzgeç sunucuda). Sorgu sayısı satırdan bağımsız: dört sayım +
+ * bir sayfa (paralel) + öğrenci adları (200'erli). 421 yoksa 503 CONFIG_MISSING (lib/server/edoras.ts).
+ */
+export async function listStoreSubscriptions(query: StoreSubscriptionQuery): Promise<StoreSubscriptionList> {
+  const [groupCounts, rows] = await Promise.all([
+    countEdorasStoreSubscriptionGroups(query),
+    listEdorasStoreSubscriptionsPage(query, STORE_PAGE_SIZE),
+  ]);
+  const ownerIds = storeOwnerIds(rows);
+  const studentRows = ownerIds.length > 0 ? await getEdorasStudentNamesByUserIds(ownerIds) : [];
+  return {
+    query,
+    items: buildStoreSubscriptions(rows, studentNameByUser(studentRows)),
+    counts: storeGroupCounts(groupCounts),
+    pageSize: STORE_PAGE_SIZE,
+  };
 }

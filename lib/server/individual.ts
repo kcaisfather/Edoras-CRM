@@ -211,16 +211,20 @@ export async function markWebPaymentRefunded(orderId: string, staff: StaffContex
 // --- AI Koç mağaza abonelikleri (panel 403 + 421; MS8 "Mağaza" sekmesi, SALT OKUMA) ---
 
 /**
- * Bir sayfa mağaza aboneliği + grup sayıları (MC2: süzgeç sunucuda). Sorgu sayısı satırdan bağımsız: dört sayım +
- * bir sayfa (paralel) + öğrenci adları (200'erli). 421 yoksa 503 CONFIG_MISSING (lib/server/edoras.ts).
+ * Bir sayfa mağaza aboneliği + grup sayıları (MC2: süzgeç sunucuda). Sorgu sayısı satırdan bağımsız: bir sayfa, sonra
+ * dört sayım + öğrenci adları (200'erli) paralel. 421 yoksa 503 CONFIG_MISSING (lib/server/edoras.ts).
+ *
+ * SIRA BİLEREK (M4 20.11): sayımlar `head: true` — PostgREST HEAD yanıtında hata gövdesi yok, supabase-js hatayı KODSUZ
+ * verir → 421 yokken 42703 tanınmaz, ekran "henüz kurulmadı" yerine 500 olurdu. Önce gövdeli sayfa sorgusu: sütun yoksa
+ * 42703 oradan gelir. Tur sayısı değişmez (adlar zaten sayfayı bekliyordu).
  */
 export async function listStoreSubscriptions(query: StoreSubscriptionQuery): Promise<StoreSubscriptionList> {
-  const [groupCounts, rows] = await Promise.all([
-    countEdorasStoreSubscriptionGroups(query),
-    listEdorasStoreSubscriptionsPage(query, STORE_PAGE_SIZE),
-  ]);
+  const rows = await listEdorasStoreSubscriptionsPage(query, STORE_PAGE_SIZE);
   const ownerIds = storeOwnerIds(rows);
-  const studentRows = ownerIds.length > 0 ? await getEdorasStudentNamesByUserIds(ownerIds) : [];
+  const [groupCounts, studentRows] = await Promise.all([
+    countEdorasStoreSubscriptionGroups(query),
+    ownerIds.length > 0 ? getEdorasStudentNamesByUserIds(ownerIds) : Promise.resolve([]),
+  ]);
   return {
     query,
     items: buildStoreSubscriptions(rows, studentNameByUser(studentRows)),

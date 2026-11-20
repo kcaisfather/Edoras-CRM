@@ -1321,7 +1321,7 @@ export async function getEdorasLookupFacts(userIds: string[]): Promise<EdorasLoo
   const db = getEdorasAdminClient();
   const [students, memberships, subscriptionUserIds, webPaymentUserIds] = await Promise.all([
     db.from("students").select("id, user_id, institution_id").in("user_id", userIds).limit(1000),
-    db.from("institution_users").select("user_id, institution_id, role").in("user_id", userIds).limit(1000),
+    db.from("institution_users").select("user_id, institution_id, role, is_active, deleted_at").in("user_id", userIds).limit(1000),
     listSubscriptionOwners(db, userIds),
     listWebPaymentOwners(db, userIds),
   ]);

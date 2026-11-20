@@ -146,6 +146,15 @@ describe("silme engeli (CG4)", () => {
     expect(deleteBlock(facts({ students: [student("ind")], memberships: [membership("okul", "parent")] }), false)).toBe("school_record");
     expect(deleteBlock(facts({ students: [student(null)] }), false)).toBe("school_record");
   });
+  it("okuldan ayrılan öğrencinin PASİF öğrenci üyeliği engel değil; pasif personel ve pasif veli engeller (L10)", () => {
+    const passive = (institution_id: string, role: string) => ({ ...membership(institution_id, role), is_active: false });
+    const leftSchool = { students: [student("ind")], memberships: [passive("okul", "student"), membership("ind", "student")] };
+    expect(deleteBlock(facts(leftSchool), false)).toBeNull();
+    const softDeleted = { ...membership("okul", "student"), is_active: true, deleted_at: "2026-11-01T00:00:00Z" };
+    expect(deleteBlock(facts({ students: [student("ind")], memberships: [softDeleted] }), false)).toBeNull();
+    expect(deleteBlock(facts({ students: [student("ind")], memberships: [passive("okul", "teacher")] }), false)).toBe("staff_account");
+    expect(deleteBlock(facts({ students: [student("ind")], memberships: [passive("okul", "parent")] }), false)).toBe("school_record");
+  });
   it("yönetici / öğretmen üyeliği ya da süper yönetici → personel", () => {
     expect(deleteBlock(facts({ students: [student("ind")], memberships: [membership("ind", "teacher")] }), false)).toBe("staff_account");
     expect(deleteBlock(facts({ students: [student("ind")] }), true)).toBe("staff_account");

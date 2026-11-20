@@ -182,7 +182,7 @@
       "android": "Google Play"
     },
     "showSandbox": "Deneme satırlarını göster",
-    "unboundNote": "{count} etkin mağaza aboneliği hiçbir hesaba bağlı değil: para alınıyor ama AI Koç açılmıyor. Çift abonelikte Google ödemeyi 3 gün içinde kendisi iade eder; Apple'da öğrenci iadeyi Apple'dan ister. Hesabı silinmiş aboneliğin yenilemesini Google'da biz durdururuz, Apple'da öğrenci iptal eder.",
+    "unboundNote": "{count} etkin mağaza aboneliği hiçbir hesaba bağlı değil: para alınıyor ama AI Koç açılmıyor. Çift abonelikte Google yalnız YENİ (onaylanmamış) alımı 3 gün içinde kendisi iade eder; askıdan dönen eski Google aboneliği iade edilmez, iki mağazaya ödeme sürer — öğrenciyle konuşun, birini mağazadan iptal etsin. Apple'da öğrenci iadeyi Apple'dan ister. Hesabı silinmiş aboneliğin yenilemesini Google'da biz durdururuz, Apple'da öğrenci iptal eder.",
     "empty": "Bu süzgeçte abonelik yok.",
     "notInstalledTitle": "Mağaza abonelikleri henüz kurulmadı",
     "notInstalled": "Panel veritabanı güncellemesi (migration 421) uygulanınca abonelikler burada listelenir.",

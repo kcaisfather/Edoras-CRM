@@ -4,8 +4,10 @@ import { HttpError } from "@/lib/api/server";
 import {
   CRM_SECRET_HEADER,
   DELETE_ACCOUNT_PATH,
-  INDIVIDUAL_PANEL_TIMEOUT_MS,
+  DELETE_ACCOUNT_TIMEOUT_MS,
+  DELETE_TIMEOUT_MESSAGE,
   STORE_RESYNC_PATH,
+  STORE_RESYNC_TIMEOUT_MS,
   interpretDeleteAccountResponse,
   interpretStoreResyncResponse,
   normalizeIndividualUrl,
@@ -31,11 +33,18 @@ function panelConfig(): { baseUrl: string; secret: string } {
   return { baseUrl, secret };
 }
 
-/** JSON POST, 15 sn zaman aşımı. Ağ hatası / zaman aşımı / yönlendirme → 502 INDIVIDUAL_SERVER_UNREACHABLE. */
-async function postToPanel(path: string, payload: unknown): Promise<{ status: number; body: unknown }> {
+/**
+ * JSON POST. Ağ hatası / zaman aşımı / yönlendirme → 502 INDIVIDUAL_SERVER_UNREACHABLE (`reason` panel:timeout |
+ * panel:network). Zaman aşımında `timeoutMessage` verildiyse ekrana o metin gider (silme: sonuç bilinmiyor).
+ */
+async function postToPanel(
+  path: string,
+  payload: unknown,
+  options: { timeoutMs: number; timeoutMessage?: string }
+): Promise<{ status: number; body: unknown }> {
   const { baseUrl, secret } = panelConfig();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), INDIVIDUAL_PANEL_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs);
   try {
     const res = await fetch(`${baseUrl}${path}`, {
       method: "POST",
@@ -55,8 +64,9 @@ async function postToPanel(path: string, payload: unknown): Promise<{ status: nu
     }
     return { status: res.status, body };
   } catch (err) {
-    const kind = err instanceof Error && err.name === "AbortError" ? "timeout" : "network";
-    throw new HttpError(502, "INDIVIDUAL_SERVER_UNREACHABLE", undefined, `panel:${kind}`);
+    const timedOut = err instanceof Error && err.name === "AbortError";
+    const fields = timedOut && options.timeoutMessage ? { message: options.timeoutMessage } : undefined;
+    throw new HttpError(502, "INDIVIDUAL_SERVER_UNREACHABLE", fields, timedOut ? PANEL_TIMEOUT_REASON : "panel:network");
   } finally {
     clearTimeout(timer);
   }
@@ -71,14 +81,24 @@ function unwrap<T>(outcome: PanelCallOutcome<T>): T {
   throw toHttpError(outcome.error);
 }
 
+/** `HttpError.reason`: çağrı zaman aşımına uğradı (panelde işlem sürmüş / bitmiş olabilir). */
+export const PANEL_TIMEOUT_REASON = "panel:timeout";
+
 /** Mağaza aboneliğini Apple / Google'dan yeniden okut (panel yazar). */
 export async function requestPanelStoreResync(subscriptionId: string): Promise<StoreResyncResult> {
-  const { status, body } = await postToPanel(STORE_RESYNC_PATH, { subscriptionId });
+  const { status, body } = await postToPanel(STORE_RESYNC_PATH, { subscriptionId }, { timeoutMs: STORE_RESYNC_TIMEOUT_MS });
   return unwrap(interpretStoreResyncResponse(status, body));
 }
 
-/** Bireysel hesabı sil (panel silme çekirdeği). Etkin hak varsa ve onaylanmadıysa 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION. */
+/**
+ * Bireysel hesabı sil (panel silme çekirdeği). Etkin hak varsa ve onaylanmadıysa 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION.
+ * Zaman aşımında `reason` = PANEL_TIMEOUT_REASON ve "sonuç bilinmiyor" metni (çağıran işlem kaydına yazar).
+ */
 export async function requestPanelAccountDelete(userId: string, acknowledgeSubscription: boolean): Promise<{ deleted: true }> {
-  const { status, body } = await postToPanel(DELETE_ACCOUNT_PATH, { userId, acknowledgeSubscription });
+  const { status, body } = await postToPanel(
+    DELETE_ACCOUNT_PATH,
+    { userId, acknowledgeSubscription },
+    { timeoutMs: DELETE_ACCOUNT_TIMEOUT_MS, timeoutMessage: DELETE_TIMEOUT_MESSAGE }
+  );
   return unwrap(interpretDeleteAccountResponse(status, body));
 }

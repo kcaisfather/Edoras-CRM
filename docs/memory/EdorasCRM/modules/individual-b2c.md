@@ -91,14 +91,16 @@ AI Koç'un uygulama içi (App Store / Google Play) abonelikleri — B2C mağaza 
   Açık / "İptal edildi · dönem sonunda biter" / Kapalı / —), dönem sonu, ilk kayıt, son eşitleme (`store_synced_at`).
 - **Grup (MC1):** Etkin = `active|grace` + `user_id` dolu · **Bağlanamadı** = `active|grace` + `user_id` BOŞ (çift abonelik
   `claimed_user_id` ya da hesap silinmiş / hesaba bağlanamamış — veriden ayırt edilemez; para alınıyor, AI Koç açılmıyor →
-  üstte kırmızı uyarı; Google çifti 3 günde kendisi iade eder, Apple'da öğrenci Apple'dan ister) · İade edildi · Bitti. Dört grup
+  üstte kırmızı uyarı; Google yalnız onaylanmamış YENİ alımı 3 günde kendisi iade eder — askıdan dönen eski Google
+  aboneliği iade EDİLMEZ, uyarı "öğrenciyle konuşun" der (panel H1/HK5 20.11); Apple'da öğrenci Apple'dan ister) · İade edildi · Bitti. Dört grup
   ayrık ve kapsayıcı (`storeGroup` ↔ `storeGroupWhere`, testte her durum × bağ birleşimi denetlenir). Ek süre (`grace`)
   satırında "Tahsilat düştü: 3 gün ek süre, erişim açık".
 - **Süzgeç SUNUCUDA (MC2):** `GET /api/individual/store-subscriptions?group=live|unbound|refunded|expired|all&platform=all|ios|
   android&sandbox=0|1&page=0…` (bozuk değer 400; sayfa ≤ 999). URL'de `sgroup`, `platform`, `sandbox`, `spage` (Web
   sekmesinin `month` / `state`'iyle çakışmaz); süzgeç değişince ilk sayfa. Deneme satırları varsayılan GİZLİ. Sayfa 100, son
   güncellenen üstte (`updated_at desc, id`).
-- **Sorgu sayısı satırdan bağımsız:** dört grup sayımı (head, paralel) + bir sayfa + öğrenci adları (200'erli). `updated_at`
+- **Sorgu sayısı satırdan bağımsız:** önce bir sayfa, sonra dört grup sayımı (head) + öğrenci adları (200'erli) paralel —
+  SIRA BİLEREK (M4 20.11): HEAD yanıtında hata gövdesi yok, 42703 kaybolurdu; sütun yoksa gövdeli sayfa sorgusu söyler. `updated_at`
   sıralaması için indeks yok (403'te yalnız `(user_id, updated_at desc)`); tablo hesap başına birkaç satır → tam tarama küçük.
 - **Excel YOK (MC3):** tutar bu tabloda değil; mağaza gelirinin raporu ve faturası App Store Connect / Play Console'da.
 - Saf kurallar `lib/domain/individual/store-subscriptions.ts` (testli; ürün kimlikleri panel `AI_COACH_WEB_PRODUCTS` kopyası),
@@ -151,7 +153,9 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
   tür `individual_account`, kimlik + etiket = kullanıcı kimliği, ayrıntı `{ acknowledgedSubscription }` (ad / telefon /
   e-posta YOK).
 - **Panel çağrısı** (`lib/server/individual-panel.ts`, yorum saf `lib/domain/individual/panel-actions.ts`): POST + JSON,
-  başlık `x-edoras-crm-secret`, `Cache-Control: no-store`, 15 sn zaman aşımı, yönlendirme hata sayılır (sır başka adrese
+  başlık `x-edoras-crm-secret`, `Cache-Control: no-store`, zaman aşımı yeniden çek 30 sn / sil 90 sn (L1 20.11; silme
+  zaman aşımında metin "sonuç bilinmiyor, kartı yeniden arayın" + işlem kaydı `INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED`),
+  yönlendirme hata sayılır (sır başka adrese
   gitmesin). Env yoksa ya da panel 403 (sır uyuşmuyor) / 503 `not_configured` → 503 CONFIG_MISSING (sır sızmaz). Ağ hatası,
   zaman aşımı, metinsiz 5xx → 502 INDIVIDUAL_SERVER_UNREACHABLE "Bireysel sunucuya ulaşılamadı.". Panelin 400 / 404 / 409 /
   500 / 502 `error` metni `fields.message` ile ekrana geçer (INDIVIDUAL_PANEL_ERROR; en çok 500 karakter).
@@ -176,6 +180,7 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
 - Kodun adı / sahibi / son günü sonradan düzenlenemez (karar yok; gerekirse kapat + yeni kod).
 - ~~Kullanıcı ara ↔ panel silme kapısı uyuşmazlığı~~ DÜZELDİ 2026-11-20: panel `handleCrmDeleteAccount` artık yalnız bireysel
   OLMAYAN kurumdaki üyeliği ya da her yerde admin/teacher rolünü engel sayar (`blockingMembershipCount`, panel
-  `lib/individual-crm-support.ts` + test); bireysel kurumdaki rol `student` üyeliği engel değil — CRM `deleteBlock` ile aynı.
+  `lib/individual-crm-support.ts` + test); bireysel kurumdaki rol `student` üyeliği engel değil — CRM `deleteBlock` ile aynı. Okuldan ayrılan öğrencinin PASİF
+  (`is_active=false` ya da `deleted_at`) öğrenci üyeliği de engel değil; personel rolü pasif olsa da engeller (L10 20.11).
 - `EDORAS_INDIVIDUAL_URL` + `EDORAS_CRM_INTERNAL_SECRET` TR CRM ortamında henüz tanımlı değil; panelde `CRM_INTERNAL_SECRET`.
 - B2C 77c "Öğretmenler" sayfası ayrı iş; aynı **Bireysel** menü grubuna girmesi düşünüldü.

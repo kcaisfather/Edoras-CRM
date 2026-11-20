@@ -38,6 +38,8 @@ export const AUDIT_ACTIONS = [
   // etkin hak uyarısı onaylandı mı). Ad, telefon, e-posta YAZILMAZ; arama işlem kaydına yazılmaz.
   "INDIVIDUAL_STORE_RESYNCED",
   "INDIVIDUAL_ACCOUNT_DELETED",
+  // Silme çağrısı zaman aşımına uğradı (L1 20.11): panel silmeyi bitirmiş olabilir; ayrıntı yalnız uyarı onayı.
+  "INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED",
   // Edoras mesajlaşma (modül açıkken): kurum anahtarı (anahtar + yeni durum) / öğretmenin "Velilerle mesajlaşma"
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",

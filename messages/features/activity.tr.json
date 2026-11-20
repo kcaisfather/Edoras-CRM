@@ -192,6 +192,7 @@
       "WEB_PAYMENT_REFUND_MARKED": "AI Koç web ödemesi iade edildi olarak işaretlendi",
       "INDIVIDUAL_STORE_RESYNCED": "AI Koç mağaza aboneliği mağazadan yeniden çekildi",
       "INDIVIDUAL_ACCOUNT_DELETED": "Bireysel hesap silindi",
+      "INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED": "Bireysel hesap silme denendi, sonuç doğrulanamadı (zaman aşımı)",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",
       "TEACHER_MESSAGING_SCOPE_CHANGED": "Öğretmenin velilerle mesajlaşma yetkisi değişti",
       "EDORAS_ADMIN_EMAIL_CHANGED": "Kurum yöneticisinin giriş e-postası değişti",

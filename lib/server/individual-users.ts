@@ -44,7 +44,7 @@ import {
   type EdorasAuthAccountInfo,
   type EdorasLookupProfile,
 } from "./edoras";
-import { requestPanelAccountDelete, requestPanelStoreResync } from "./individual-panel";
+import { PANEL_TIMEOUT_REASON, requestPanelAccountDelete, requestPanelStoreResync } from "./individual-panel";
 
 /**
  * Bireysel → Kullanıcı ara (G9, CG1–CG4 20.11). Yalnız ADMIN (uçlar `requireStaff({ role: "ADMIN" })`). Kurallar saf:
@@ -192,7 +192,26 @@ export async function deleteIndividualAccount(
     throw new HttpError(400, "VALIDATION", { confirm: USER_LOOKUP_MESSAGES.confirmMismatch });
   }
 
-  const result = await requestPanelAccountDelete(userId, input.acknowledgeSubscription);
+  let result: { deleted: true };
+  try {
+    result = await requestPanelAccountDelete(userId, input.acknowledgeSubscription);
+  } catch (err) {
+    // L1 (20.11): zaman aşımında panel silmeyi bitirmiş olabilir — iz kalsın ki "kim, ne zaman denedi" görünsün.
+    if (err instanceof HttpError && err.reason === PANEL_TIMEOUT_REASON) {
+      try {
+        await recordAudit(staff, {
+          action: "INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED",
+          entityType: "individual_account",
+          entityId: userId,
+          entityLabel: userId,
+          details: { acknowledgedSubscription: input.acknowledgeSubscription },
+        });
+      } catch {
+        // İşlem kaydı yazılamadı: asıl hata (sonuç bilinmiyor) yine yöneticiye gider.
+      }
+    }
+    throw err;
+  }
   await recordAudit(staff, {
     action: "INDIVIDUAL_ACCOUNT_DELETED",
     entityType: "individual_account",

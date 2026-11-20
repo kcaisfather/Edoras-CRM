@@ -21,8 +21,18 @@ import { STORE_STATUSES, type StoreStatus } from "./store-subscriptions";
 export const CRM_SECRET_HEADER = "x-edoras-crm-secret";
 export const STORE_RESYNC_PATH = "/api/public/crm-individual/store-resync";
 export const DELETE_ACCOUNT_PATH = "/api/public/crm-individual/delete-account";
-/** Panel çağrısının zaman aşımı. */
-export const INDIVIDUAL_PANEL_TIMEOUT_MS = 15_000;
+/**
+ * Panel çağrılarının zaman aşımı (L1 20.11). Panelin her mağaza çağrısı 10 sn sınırlı; yeniden çekme en çok iki çağrı
+ * (oku + Google onayı). Silme her Google aboneliği için iptal + durum okuması (~20 sn) + veritabanı + Auth silmesi yapar —
+ * 15 sn'de keserse CRM "ulaşılamadı" der ama silme panelde sürer ve tamamlanır.
+ */
+export const STORE_RESYNC_TIMEOUT_MS = 30_000;
+export const DELETE_ACCOUNT_TIMEOUT_MS = 90_000;
+
+/** Silme çağrısı zaman aşımına uğradı: panel silmeyi bitirmiş olabilir — yönetici kartı yeniden arayıp bakmalı. */
+export const DELETE_TIMEOUT_MESSAGE =
+  "Bireysel sunucu zamanında yanıt vermedi; silme yine de tamamlanmış olabilir. Kullanıcıyı yeniden arayıp kontrol " +
+  "edin, hesap duruyorsa silmeyi yeniden deneyin.";
 /** Panelden geçirilen hata metninin üst sınırı. */
 const MAX_PANEL_MESSAGE = 500;
 

@@ -134,11 +134,13 @@ export interface StudentPlacementRow {
   institution_id: string | null;
 }
 
-/** Edoras `institution_users` satırı (yalnız yer + rol). */
+/** Edoras `institution_users` satırı (yer + rol + aktiflik — pasif öğrenci üyeliği silmeyi engellemez, L10). */
 export interface MembershipRow {
   user_id: string | null;
   institution_id: string | null;
   role: string | null;
+  is_active?: boolean | null;
+  deleted_at?: string | null;
 }
 
 export interface InstitutionRef {
@@ -219,17 +221,26 @@ export function accountKind(facts: Pick<AccountFacts, "students" | "institutions
  *   • `staff_account` — yönetici / öğretmen üyeliği ya da süper yönetici (panel: öğretmen SİLİNMEZ).
  *   • `school_record` — bireysel OLMAYAN kurumda öğrenci satırı ya da üyelik (veli dahil): kurum verisi kurumun.
  *   • `not_individual` — bireysel kurumda öğrenci satırı yok (yalnız AI Koç alımıyla bulunan hesap).
- * Bireysel kayıt kendi kurumunda `institution_users` (rol `student`) satırı da yazar; o satır engel DEĞİLDİR.
+ * Bireysel kayıt kendi kurumunda `institution_users` (rol `student`) satırı da yazar; o satır engel DEĞİLDİR. Okuldan
+ * "Bireysel devam et" (panel 406) ile ayrılan öğrencinin okuldaki PASİF öğrenci üyeliği de engel değildir (panel grill
+ * HK2 20.11 — okuldaki öğrenci kaydı hesaptan çözülmüş, kurum verisi okulda kalır); personel rolü pasif olsa da engeller.
+ * Panel `lib/individual-crm-support.ts` `blockingMembershipCount` ile AYNI kural.
  */
 export const DELETE_BLOCKS = ["staff_account", "school_record", "not_individual"] as const;
 export type DeleteBlock = (typeof DELETE_BLOCKS)[number];
 
 const STAFF_ROLES = ["admin", "teacher"];
 
+function isPassiveStudentMembership(m: MembershipRow): boolean {
+  return m.role === "student" && (m.is_active === false || Boolean(m.deleted_at));
+}
+
 export function deleteBlock(facts: Pick<AccountFacts, "students" | "memberships" | "institutions">, isSuperAdmin: boolean): DeleteBlock | null {
   if (isSuperAdmin || facts.memberships.some((m) => STAFF_ROLES.includes(m.role ?? ""))) return "staff_account";
   const schoolStudent = facts.students.some((s) => !isIndividualInstitution(s.institution_id, facts.institutions));
-  const schoolMembership = facts.memberships.some((m) => !isIndividualInstitution(m.institution_id, facts.institutions));
+  const schoolMembership = facts.memberships.some(
+    (m) => !isIndividualInstitution(m.institution_id, facts.institutions) && !isPassiveStudentMembership(m)
+  );
   if (schoolStudent || schoolMembership) return "school_record";
   if (individualStudents(facts).length === 0) return "not_individual";
   return null;

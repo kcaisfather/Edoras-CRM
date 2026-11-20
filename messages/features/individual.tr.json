@@ -111,7 +111,7 @@
       "refunded": "İade edildi"
     },
     "summary": "{count} ödeme · KDV dahil {amount} · çekilen {paid}",
-    "needsRefundNote": "{count} ödemede iade gerekiyor: para çekildi ama AI Koç hakkı verilemedi ya da dönem mağaza aboneliğine geçti. Parayı PayTR panelinden iade edip satırı \"İade edildi\" işaretleyin.",
+    "needsRefundNote": "{count} ödemede iade gerekiyor: para çekildi ama AI Koç hakkı verilemedi ya da dönem mağaza aboneliğine geçti. Parayı PayTR panelinden iade edip satırı \"İade edildi\" işaretleyin. Mağaza aboneliği sonradan iade edilmiş olsa da öneri durur: kişi iki erişimi de kaybetti, kullanılmayan web günleri yine iade edilir.",
     "empty": "Bu ayda bu durumda ödeme yok.",
     "notInstalledTitle": "Web ödemeleri henüz kurulmadı",
     "notInstalled": "Panel veritabanı güncellemesi (migration 420) uygulanınca ödemeler burada listelenir.",

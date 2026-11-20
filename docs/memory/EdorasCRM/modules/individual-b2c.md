@@ -97,8 +97,8 @@ AI Koç'un uygulama içi (App Store / Google Play) abonelikleri — B2C mağaza 
   satırında "Tahsilat düştü: 3 gün ek süre, erişim açık".
 - **Süzgeç SUNUCUDA (MC2):** `GET /api/individual/store-subscriptions?group=live|unbound|refunded|expired|all&platform=all|ios|
   android&sandbox=0|1&page=0…` (bozuk değer 400; sayfa ≤ 999). URL'de `sgroup`, `platform`, `sandbox`, `spage` (Web
-  sekmesinin `month` / `state`'iyle çakışmaz); süzgeç değişince ilk sayfa. Deneme satırları varsayılan GİZLİ. Sayfa 100, son
-  güncellenen üstte (`updated_at desc, id`).
+  sekmesinin `month` / `state`'iyle çakışmaz); süzgeç değişince ilk sayfa. Deneme satırları varsayılan GİZLİ. Sayfa 100, EN YENİ
+  üstte (`created_at desc, id` — L8 20.11: `updated_at` sırası sayfa gezerken gelen bildirimle satırı kaydırıyordu).
 - **Sorgu sayısı satırdan bağımsız:** önce bir sayfa, sonra dört grup sayımı (head) + öğrenci adları (200'erli) paralel —
   SIRA BİLEREK (M4 20.11): HEAD yanıtında hata gövdesi yok, 42703 kaybolurdu; sütun yoksa gövdeli sayfa sorgusu söyler. `updated_at`
   sıralaması için indeks yok (403'te yalnız `(user_id, updated_at desc)`); tablo hesap başına birkaç satır → tam tarama küçük.
@@ -116,9 +116,12 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
 
 - **Arama (CG1):** tek kutu, cep telefonu YA DA e-posta, yalnız TAM eşleşme. Telefon yalnız TR cep: `0532 123 45 67`,
   `5321234567`, `+90 532…`, `90532…` → `05XXXXXXXXX` (panel `normalizeMobilePhone` kopyası); `profiles.phone in (05…, 5…)`
-  + telefonla girişin yapay adresi `profiles.email = 5…@edoras.com`. E-posta kırpılır + küçük harf, `profiles.email` eşit.
-  Yapay adresle (`5…@edoras.com`) arama telefon aramasına döner. Harf içeren yazı (ad) ve bozuk girdi 400 "Cep telefonu
-  (05xx…) ya da e-posta yaz." (istemci de aynı kuralla önce denetler). Arama URL'ye yazılmaz, işlem kaydına yazılmaz.
+  + telefonla girişin yapay adresi `profiles.email = 5…@edoras.com`. E-posta kırpılır + küçük harf, `profiles.email` ile
+  HARF DUYARSIZ tam eşleşme (L9 20.11: `ilike`, `% _ \` kaçırılır; PostgREST `*`'ı joker saydığı için `*` içeren adres `eq`
+  — `emailLookupFilter`). Yapay adresle (`5…@edoras.com`) arama telefon aramasına döner. Harf içeren yazı (ad) ve bozuk
+  girdi 400 "Cep telefonu (05xx…) ya da e-posta yaz." (istemci de aynı kuralla önce denetler). Arama değeri `POST
+  /api/individual/users { q }` GÖVDESİNDE (L11 20.11 — eskiden `GET ?q=` adres satırı / erişim günlüğüne düşüyordu; GET
+  artık yalnız `?userId=`), işlem kaydına yazılmaz.
 - **Kapsam (CG2):** bulunabilen = bireysel kurumda (`institutions.is_individual`) öğrenci satırı VAR ya da
   `individual_subscriptions` satırı (user_id / claimed_user_id) ya da `individual_web_payments` satırı (user_id). Dışarıda
   kalan ya da olmayan → aynı nötr metin "Bu bilgiyle bireysel hesap ya da AI Koç alımı bulunamadı." (okul hesabı sızmaz).
@@ -130,8 +133,9 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
   **Bireysel kayıt** (yalnız bireysel öğrenci satırında): seviye (öğrencide tutulmaz → `term_student_classes` → etkin dönemin
   `classes.grade_level`; 13 = Mezun), il (416), getiren (`student_referrals`: kampanya kodu + adı / kurum kodu + kurum adı /
   öğretmen daveti + özel ders kurumu adı), "Nereden duydun?" (418). **AI Koç hakları:** her `individual_subscriptions`
-  satırı (App Store / Google Play / Web / Hediye), ürün, durum (web / hediye dönemi geçince "Bitti" — panel
-  `effectiveSubscriptionStatus`), dönem sonu, yenileme + son eşitleme + "Deneme" rozeti (421), yalnız `claimed_user_id`
+  satırı (App Store / Google Play / Web / Hediye), ürün, durum (web / hediye dönemi geçince "Bitti"; mağaza satırı yalnız
+  BAYATSA — dönem sonu + 7 gün geçmiş VE 3 gündür mağazadan okunmamış, panel M3 güvenlik ağı HK9/HK11 — "Bitti";
+  panel `effectiveSubscriptionStatus` / `storeRowIsStale` kopyası), dönem sonu, yenileme + son eşitleme + "Deneme" rozeti (421), yalnız `claimed_user_id`
   eşleşirse "Bağlanamadı · çift abonelik"; etkin olan üstte. **Web ödemeleri:** son 20 (her durum; ödenmemişler
   "Tamamlanmadı" / "Başarısız", ödenmişler Web ödemeleri ekranıyla aynı durum).
 - **Eksik migration (canlıda 416/418/420/421 YOK):** 42703 → temel sütunlarla yeniden okunur (il yok, getiren yalnız öğretmen

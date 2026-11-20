@@ -60,6 +60,13 @@ export const campaignCodeStateSchema = z.object({ disabled: z.boolean() });
 export type CampaignCodeStateInput = z.output<typeof campaignCodeStateSchema>;
 
 /**
+ * POST /api/individual/users (Kullanıcı ara, L11 grill HK14 20.11): arama değeri (telefon / e-posta) GÖVDEDE — adres
+ * satırında olsaydı tarayıcı geçmişine ve sunucu / vekil erişim günlüğüne düşerdi. Biçim `parseUserLookupQuery`'de.
+ */
+export const userLookupSearchSchema = z.object({ q: z.string().max(320, "Arama değeri çok uzun") });
+export type UserLookupSearchInput = z.output<typeof userLookupSearchSchema>;
+
+/**
  * POST /api/individual/users/{userId}/delete (G9 CG4): `confirm` = telefonun son 4 hanesi (telefon yoksa e-postanın
  * tamamı); sunucu DB'deki bilgiyle yeniden denetler. `acknowledgeSubscription`: etkin AI Koç hakkı uyarısından sonra
  * "Yine de sil" (yalnız tam `true`).

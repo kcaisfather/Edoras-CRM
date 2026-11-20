@@ -7,7 +7,8 @@
  *   • MC1: etkin (`active` / `grace`) ama HİÇBİR hesaba bağlı olmayan satır ayrı grup "Bağlanamadı": çift abonelik
  *     (`claimed_user_id` = hesapta başka abonelik etkin; Google yalnız onaylanmamış YENİ alımı 3 günde kendisi iade eder — askıdan dönen eski abonelik iade edilmez (panel H1/HK5 20.11); Apple'da öğrenci Apple'dan ister)
  *     ya da hesap silinmiş / satın alma bir hesaba bağlanamamış. Para alınıyor ama AI Koç açılmıyor → üstte uyarı.
- *   • MC2: süzgeç SUNUCUDA, sayfalı (durum grubu + platform + deneme ortamı); son güncellenen üstte.
+ *   • MC2: süzgeç SUNUCUDA, sayfalı (durum grubu + platform + deneme ortamı); en yeni üstte (oluşturulma anı — L8 20.11:
+ *     güncellenme anı sayfa gezerken satırı kaydırıyordu).
  *   • MC3: Excel YOK — tutar bu tabloda değil, muhasebe App Store Connect / Play Console raporunu kullanır.
  *
  * ⚠️ Panel kopyaları (panelde değişirse burası da değişir):
@@ -175,7 +176,7 @@ function isStoreStatus(value: string): value is StoreStatus {
 
 /**
  * Satırlar → liste. Sunucu yalnız ios/android satırı okur; yine de kısıtın dışında kalan (bilinmeyen platform / durum)
- * satır atılır ki ekran çökmesin. Sıra sunucunun sırası (son güncellenen üstte).
+ * satır atılır ki ekran çökmesin. Sıra sunucunun sırası (en yeni üstte).
  */
 export function buildStoreSubscriptions(
   rows: readonly StoreSubscriptionRow[],

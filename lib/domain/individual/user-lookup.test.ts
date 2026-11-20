@@ -14,6 +14,7 @@ import {
   deleteConfirmationMatches,
   displayEmail,
   effectiveSubscriptionStatus,
+  emailLookupFilter,
   factsForUser,
   gradeLevelLabel,
   isInLookupScope,
@@ -209,13 +210,34 @@ const sub = (over: Partial<UserSubscriptionRow> = {}): UserSubscriptionRow => ({
 });
 
 describe("AI Koç hakları", () => {
-  it("web / hediye süresi geçince 'Bitti' (panel effectiveSubscriptionStatus); mağaza satırı olduğu gibi", () => {
+  it("web / hediye süresi geçince 'Bitti' (panel effectiveSubscriptionStatus); taze mağaza satırı olduğu gibi", () => {
     const past = "2026-11-19T00:00:00Z";
     expect(effectiveSubscriptionStatus({ platform: "web", status: "active", current_period_end: past }, NOW)).toBe("expired");
     expect(effectiveSubscriptionStatus({ platform: "gift", status: "grace", current_period_end: "2026-12-01T00:00:00Z" }, NOW)).toBe("active");
     expect(effectiveSubscriptionStatus({ platform: "web", status: "active", current_period_end: null }, NOW)).toBe("expired");
     expect(effectiveSubscriptionStatus({ platform: "ios", status: "active", current_period_end: past }, NOW)).toBe("active");
     expect(effectiveSubscriptionStatus({ platform: "web", status: "refunded", current_period_end: past }, NOW)).toBe("refunded");
+  });
+  it("e-posta araması harf duyarsız tam eşleşme; LIKE jokerleri kaçırılır, '*' içeren adres eq ile (L9)", () => {
+    expect(emailLookupFilter("ayse@gmail.com")).toEqual({ op: "ilike", value: "ayse@gmail.com" });
+    expect(emailLookupFilter("ali_veli%1@x.com")).toEqual({ op: "ilike", value: "ali\\_veli\\%1@x.com" });
+    expect(emailLookupFilter("a\\b@x.com")).toEqual({ op: "ilike", value: "a\\\\b@x.com" });
+    expect(emailLookupFilter("a*b@x.com")).toEqual({ op: "eq", value: "a*b@x.com" });
+  });
+  it("mağaza satırı yalnız BAYATSA biter: dönem sonu + 7 gün geçmiş VE 3 gündür okunmamış (panel storeRowIsStale, HK9 + HK11)", () => {
+    const oldEnd = "2026-11-10T00:00:00Z"; // NOW'dan 10,5 gün önce
+    // Okunma anı yok / 3 günden eski → gece işi de kaçırmış: biter.
+    expect(effectiveSubscriptionStatus({ platform: "ios", status: "active", current_period_end: oldEnd }, NOW)).toBe("expired");
+    expect(effectiveSubscriptionStatus(
+      { platform: "android", status: "grace", current_period_end: oldEnd, store_synced_at: "2026-11-16T00:00:00Z" }, NOW
+    )).toBe("expired");
+    // Mağaza dün okundu ve hâlâ ek süre diyor (uzun ek süre, Apple eski bitişi tutar): sürer.
+    expect(effectiveSubscriptionStatus(
+      { platform: "ios", status: "grace", current_period_end: oldEnd, store_synced_at: "2026-11-19T23:00:00Z" }, NOW
+    )).toBe("grace");
+    // Dönem sonu + 7 gün dolmamış: okunma anına bakılmaz. Dönem sonu yoksa ağ yok.
+    expect(effectiveSubscriptionStatus({ platform: "ios", status: "active", current_period_end: "2026-11-14T00:00:00Z" }, NOW)).toBe("active");
+    expect(effectiveSubscriptionStatus({ platform: "android", status: "active", current_period_end: null }, NOW)).toBe("active");
   });
   it("etkin önce, sonra son güncellenen; yalnız claimed_user_id → bağlanamadı; mağaza satırında yeniden çek", () => {
     const items = buildUserSubscriptions(

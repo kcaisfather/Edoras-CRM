@@ -17,7 +17,8 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
  *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult ("İade edildi" işareti)
  *   GET  /api/individual/store-subscriptions?group&platform&sandbox&page → StoreSubscriptionList (salt okunur)
- *   GET  /api/individual/users?q | ?userId          → UserLookupResult (Kullanıcı ara: kart / seçim / bulunamadı)
+ *   POST /api/individual/users { q }                → UserLookupResult (Kullanıcı ara; arama değeri gövdede — L11)
+ *   GET  /api/individual/users?userId               → UserLookupResult (kart / seçim / bulunamadı)
  *   POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/resync → StoreResyncResult ("Mağazadan yeniden çek")
  *   POST /api/individual/users/{userId}/delete      → { deleted: true } ("Hesabı sil"; 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION)
  */
@@ -42,9 +43,9 @@ export const individualApi = {
     });
     return apiRequest<StoreSubscriptionList>(`/api/individual/store-subscriptions?${params.toString()}`, { signal });
   },
-  /** Kullanıcı ara: telefon ya da e-posta (TAM eşleşme). */
+  /** Kullanıcı ara: telefon ya da e-posta (TAM eşleşme). Değer gövdede — adres satırına / günlüğe düşmesin (L11). */
   findUser: (q: string, signal?: AbortSignal) =>
-    apiRequest<UserLookupResult>(`/api/individual/users?q=${encodeURIComponent(q)}`, { signal }),
+    apiRequest<UserLookupResult>("/api/individual/users", { method: "POST", body: { q }, signal }),
   /** Kullanıcı kartı kimlikle (seçim listesi). */
   userCard: (userId: string, signal?: AbortSignal) =>
     apiRequest<UserLookupResult>(`/api/individual/users?userId=${encodeURIComponent(userId)}`, { signal }),

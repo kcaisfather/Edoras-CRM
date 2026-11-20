@@ -15,7 +15,8 @@
  * ⚠️ Panel kopyaları (panelde değişirse burası da değişir):
  *   - `normalizeTrMobile` ↔ panel `lib/individual-signup.ts` normalizeMobilePhone; `phoneLookupVariants` ↔ aynı dosya.
  *   - `phoneLoginEmail` / `phoneFromLoginEmail` ↔ panel `lib/login-identifier.ts` (`<10 hane>@edoras.com`).
- *   - `effectiveSubscriptionStatus` ↔ panel `lib/individual-billing.ts` (web / hediye süreye göre biter).
+ *   - `effectiveSubscriptionStatus` ↔ panel `lib/individual-billing.ts` (web / hediye süreye göre biter; mağaza satırı
+ *     yalnız bayatsa — `STORE_STALE_ACCESS_DAYS` / `STORE_STALE_SYNC_DAYS` + `storeRowIsStale`).
  *   - `AI_COACH_GIFT_PRODUCT_ID` ↔ panel `lib/individual-billing.ts`.
  *   - Silme engeli ↔ panel `lib/individual-crm-support.ts` crmDeleteRefusal + `CRM_DELETE_MESSAGES` (metinler aynı).
  */
@@ -85,6 +86,16 @@ export function parseUserLookupQuery(raw: unknown): UserLookupQuery | null {
   if (!PHONE_CHARS.test(text)) return null;
   const phone = normalizeTrMobile(text);
   return phone ? { kind: "phone", phone } : null;
+}
+
+/**
+ * E-posta araması harf DUYARSIZ tam eşleşme (L9, grill HK15 20.11): `profiles.email` kayıttaki gibi büyük harf taşıyabilir
+ * ("Ayse@Gmail.com"). PostgREST `ilike` deseninde `%` `_` `\` kaçırılır; `*` de joker sayıldığı (PostgREST `*` → `%`) ve
+ * kaçırılamadığı için `*` içeren adres harf duyarlı `eq` ile aranır (joker araması hiç oluşmaz).
+ */
+export function emailLookupFilter(email: string): { op: "ilike"; value: string } | { op: "eq"; value: string } {
+  if (email.includes("*")) return { op: "eq", value: email };
+  return { op: "ilike", value: email.replace(/[\\%_]/g, (c) => `\\${c}`) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -302,13 +313,33 @@ export function subscriptionProductLabel(productId: string): string {
   return productId === AI_COACH_GIFT_PRODUCT_ID ? "AI Koç · hediye" : storeProductLabel(productId);
 }
 
-/** Panel `effectiveSubscriptionStatus`: web / hediye dönemi `current_period_end` geçince "Bitti" sayılır. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Panel `STORE_STALE_ACCESS_DAYS` (M3, grill HK9): dönem sonundan bu kadar gün sonra hâlâ etkin görünen mağaza satırı… */
+export const STORE_STALE_ACCESS_DAYS = 7;
+/** …panel `STORE_STALE_SYNC_DAYS` (HK11): …ve bu kadar gündür mağazadan okunmamışsa okumada biter. */
+export const STORE_STALE_SYNC_DAYS = 3;
+
+/** Panel `storeRowIsStale`: mağaza satırına güvenlik ağı uygulanır mı (dönem sonu yoksa hayır; okunma anı yoksa bayat). */
+export function storeRowIsStale(
+  row: { current_period_end: string | null; store_synced_at?: string | null },
+  now: Date
+): boolean {
+  const end = row.current_period_end ? Date.parse(row.current_period_end) : Number.NaN;
+  if (!Number.isFinite(end) || end + STORE_STALE_ACCESS_DAYS * DAY_MS > now.getTime()) return false;
+  const synced = row.store_synced_at ? Date.parse(row.store_synced_at) : Number.NaN;
+  return !Number.isFinite(synced) || synced <= now.getTime() - STORE_STALE_SYNC_DAYS * DAY_MS;
+}
+
+/**
+ * Panel `effectiveSubscriptionStatus`: web / hediye dönemi `current_period_end` geçince "Bitti" sayılır; mağaza satırı
+ * yalnız bayatsa (bildirim + gece işi kaçırdı — öğrenci panelde de erişemez).
+ */
 export function effectiveSubscriptionStatus(
-  row: { platform: string; status: StoreStatus; current_period_end: string | null },
+  row: { platform: string; status: StoreStatus; current_period_end: string | null; store_synced_at?: string | null },
   now: Date
 ): StoreStatus {
-  if (row.platform !== "web" && row.platform !== "gift") return row.status;
   if (!(LIVE_STORE_STATUSES as readonly string[]).includes(row.status)) return row.status;
+  if (row.platform !== "web" && row.platform !== "gift") return storeRowIsStale(row, now) ? "expired" : row.status;
   const end = row.current_period_end ? Date.parse(row.current_period_end) : Number.NaN;
   return Number.isFinite(end) && end > now.getTime() ? "active" : "expired";
 }
@@ -381,7 +412,15 @@ export function buildUserSubscriptions(
       platform: row.platform,
       productId: row.product_id,
       productLabel: subscriptionProductLabel(row.product_id),
-      status: effectiveSubscriptionStatus({ platform: row.platform, status: row.status, current_period_end: row.current_period_end }, now),
+      status: effectiveSubscriptionStatus(
+        {
+          platform: row.platform,
+          status: row.status,
+          current_period_end: row.current_period_end,
+          store_synced_at: storeColumns ? row.store_synced_at ?? null : null,
+        },
+        now
+      ),
       periodEnd: row.current_period_end,
       bound: row.user_id === userId,
       canResync: (STORE_PLATFORMS as readonly string[]).includes(row.platform),

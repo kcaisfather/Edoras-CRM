@@ -66,6 +66,7 @@ import type {
   UserSubscriptionRow,
   UserWebPaymentRow,
 } from "@/lib/domain/individual/user-lookup";
+import { emailLookupFilter } from "@/lib/domain/individual/user-lookup";
 import type { Compensator } from "./compensation";
 
 /**
@@ -1170,7 +1171,10 @@ export async function countEdorasStoreSubscriptionGroups(
   return { live, unbound, refunded, expired };
 }
 
-/** Bir sayfa mağaza aboneliği: son güncellenen üstte (eşitlikte kimlik sırası, kararlı sayfalama). */
+/**
+ * Bir sayfa mağaza aboneliği: EN YENİ üstte (oluşturulma anı, eşitlikte kimlik). Güncellenme anına göre sıralanmaz
+ * (L8, grill HK14 20.11): sayfa gezilirken gelen bildirim satırı başa taşıyıp atlatıyor / iki kez gösteriyordu.
+ */
 export async function listEdorasStoreSubscriptionsPage(q: StoreSubscriptionQuery, pageSize: number): Promise<StoreSubscriptionRow[]> {
   const { from, to } = storePageRange(q.page, pageSize);
   const f = storeFilterSpec(q, q.group);
@@ -1179,7 +1183,7 @@ export async function listEdorasStoreSubscriptionsPage(q: StoreSubscriptionQuery
   if (f.statuses) query = query.in("status", f.statuses);
   if (f.bound === true) query = query.not("user_id", "is", null);
   if (f.bound === false) query = query.is("user_id", null);
-  const { data, error } = await query.order("updated_at", { ascending: false }).order("id").range(from, to);
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id").range(from, to);
   if (error) throw storeSchemaError(dbError(error));
   return (data ?? []) as StoreSubscriptionRow[];
 }
@@ -1232,10 +1236,10 @@ export async function findEdorasProfilesByPhone(variants: string[], loginEmail: 
 
 /** E-postayla: `profiles.email` TAM eşleşme (küçük harf). */
 export async function findEdorasProfilesByEmail(email: string): Promise<EdorasLookupProfile[]> {
-  const { data, error } = await getEdorasAdminClient()
-    .from("profiles")
-    .select(LOOKUP_PROFILE_COLUMNS)
-    .eq("email", email)
+  // Harf duyarsız tam eşleşme (L9): kayıttaki büyük harf aramayı kaçırmasın; joker yok (lib emailLookupFilter).
+  const filter = emailLookupFilter(email);
+  const base = getEdorasAdminClient().from("profiles").select(LOOKUP_PROFILE_COLUMNS);
+  const { data, error } = await (filter.op === "ilike" ? base.ilike("email", filter.value) : base.eq("email", filter.value))
     .limit(LOOKUP_PROFILE_LIMIT);
   if (error) throw dbError(error);
   return (data ?? []) as EdorasLookupProfile[];

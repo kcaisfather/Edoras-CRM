@@ -223,7 +223,7 @@
     "sandbox": "Deneme",
     "sandboxHint": "Apple sandbox / Google lisans testi: gerçek ödeme yok",
     "summary": "{count} abonelik",
-    "note": "Liste son güncellenen üstte. Durumu Apple / Google bildirimleri ve uygulamadaki \"Satın al / Geri yükle\" günceller; CRM bu kayıtlara yazmaz.",
+    "note": "Liste en yeni üstte. Durumu Apple / Google bildirimleri ve uygulamadaki \"Satın al / Geri yükle\" günceller; CRM bu kayıtlara yazmaz.",
     "pagination": {
       "showing": "{from}–{to} / {total} abonelik",
       "previous": "Önceki",

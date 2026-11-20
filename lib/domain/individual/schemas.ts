@@ -58,3 +58,14 @@ export type CampaignCodeCreateInput = z.output<ReturnType<typeof campaignCodeCre
 /** PATCH /api/individual/campaign-codes/{id}: `disabled: true` = Kapat, `false` = Yeniden aç. */
 export const campaignCodeStateSchema = z.object({ disabled: z.boolean() });
 export type CampaignCodeStateInput = z.output<typeof campaignCodeStateSchema>;
+
+/**
+ * POST /api/individual/users/{userId}/delete (G9 CG4): `confirm` = telefonun son 4 hanesi (telefon yoksa e-postanın
+ * tamamı); sunucu DB'deki bilgiyle yeniden denetler. `acknowledgeSubscription`: etkin AI Koç hakkı uyarısından sonra
+ * "Yine de sil" (yalnız tam `true`).
+ */
+export const individualUserDeleteSchema = z.object({
+  confirm: z.string().max(254, "Onay bilgisi çok uzun"),
+  acknowledgeSubscription: z.boolean().optional().default(false),
+});
+export type IndividualUserDeleteInput = z.output<typeof individualUserDeleteSchema>;

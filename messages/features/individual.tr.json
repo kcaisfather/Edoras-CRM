@@ -24,7 +24,7 @@
   "unknownName": "Adı bulunamadı",
   "guard": {
     "title": "Yalnız yöneticiler",
-    "adminRequired": "Bireysel bölümü (kampanya kodları, kanal raporu ve web ödemeleri) yalnız yönetici (ADMIN) hesaplarına açıktır.",
+    "adminRequired": "Bireysel bölümü (kampanya kodları, kanal raporu, web ödemeleri ve kullanıcı arama) yalnız yönetici (ADMIN) hesaplarına açıktır.",
     "back": "Ana sayfaya dön"
   },
   "campaignCodes": {
@@ -228,6 +228,122 @@
       "showing": "{from}–{to} / {total} abonelik",
       "previous": "Önceki",
       "next": "Sonraki"
+    }
+  },
+  "users": {
+    "title": "Kullanıcı ara",
+    "description": "Tek bir bireysel hesabı (Edoras Bireysel öğrencisi ya da AI Koç alan kurum öğrencisi) cep telefonu ya da e-postayla bulun. Yalnız tam eşleşme; ad ile arama ve liste yok.",
+    "searchLabel": "Cep telefonu ya da e-posta",
+    "searchHelp": "Örnek: 0532 123 45 67 ya da ad@ornek.com. Yalnız tam eşleşme.",
+    "searchButton": "Ara",
+    "invalidQuery": "Cep telefonu (05xx…) ya da e-posta yaz.",
+    "searching": "Aranıyor…",
+    "notFound": "Bu bilgiyle bireysel hesap ya da AI Koç alımı bulunamadı.",
+    "statusFound": "Hesap bulundu.",
+    "statusChoices": "{count} hesap bulundu.",
+    "choicesTitle": "Bu bilgiyle birden çok hesap var",
+    "choicesHint": "Açmak istediğiniz hesabı seçin.",
+    "choiceCreated": "Açılış {date}",
+    "unknownName": "Adı bulunamadı",
+    "account": {
+      "individual": "Bireysel",
+      "school": "Kurum öğrencisi · {names}",
+      "schoolUnnamed": "Kurum öğrencisi",
+      "none": "Öğrenci kaydı yok"
+    },
+    "card": {
+      "label": "Kullanıcı kartı",
+      "accountType": "Hesap türü",
+      "phone": "Telefon",
+      "email": "E-posta",
+      "createdAt": "Hesap açılışı",
+      "lastSignIn": "Son giriş",
+      "accountId": "Hesap kimliği",
+      "noPhone": "Telefon yok",
+      "noEmail": "E-posta yok",
+      "unknown": "—"
+    },
+    "record": {
+      "title": "Bireysel kayıt",
+      "grade": "Seviye",
+      "city": "İl",
+      "referral": "Getiren",
+      "heardFrom": "Nereden duydun?",
+      "noReferral": "Kodsuz kayıt",
+      "noAnswer": "Yanıtlanmadı",
+      "unknown": "—"
+    },
+    "subscriptions": {
+      "title": "AI Koç hakları",
+      "empty": "AI Koç hakkı yok.",
+      "tableLabel": "AI Koç hakları",
+      "cols": {
+        "source": "Kaynak",
+        "product": "Ürün",
+        "status": "Durum",
+        "periodEnd": "Dönem sonu",
+        "renewal": "Yenileme",
+        "syncedAt": "Son eşitleme",
+        "actions": "İşlem"
+      },
+      "platforms": {
+        "ios": "App Store",
+        "android": "Google Play",
+        "web": "Web",
+        "gift": "Hediye"
+      },
+      "unbound": "Bağlanamadı · çift abonelik",
+      "resync": "Mağazadan yeniden çek"
+    },
+    "resync": {
+      "applied": "Mağazadan güncellendi: {status}",
+      "appliedWithEnd": "Mağazadan güncellendi: {status} · dönem sonu {date}",
+      "notFound": "Mağaza bu aboneliği tanımıyor.",
+      "unknownProduct": "Mağazadaki ürün tanınmadı; abonelik güncellenmedi.",
+      "notConfigured": "Bireysel sunucu henüz kurulmadı."
+    },
+    "webPayments": {
+      "title": "Web ödemeleri",
+      "hint": "En yeni üstte, en çok 20 ödeme.",
+      "empty": "Web ödemesi yok.",
+      "tableLabel": "Web ödemeleri",
+      "cols": {
+        "date": "Tarih",
+        "orderId": "Sipariş no",
+        "product": "Ürün",
+        "amount": "Tutar (KDV dahil)",
+        "status": "Durum",
+        "periodEnd": "Dönem sonu"
+      },
+      "states": {
+        "granted": "Hak verildi",
+        "needs_refund": "İade gerekir",
+        "refunded": "İade edildi",
+        "pending": "Tamamlanmadı",
+        "failed": "Başarısız"
+      }
+    },
+    "delete": {
+      "title": "Hesabı sil",
+      "button": "Hesabı sil",
+      "hint": "Yalnız bireysel hesap silinir. Hesap ve giriş bilgileri kalıcı olarak silinir.",
+      "blocked": {
+        "staff_account": "Bu bir personel hesabı; CRM'den silinemez.",
+        "school_record": "Hesabın bir kurumda kaydı var. Silme isteğini kurum yönetir; CRM'den silinemez.",
+        "not_individual": "Bu hesap bireysel hesap değil; CRM'den silinemez."
+      },
+      "dialogTitle": "Hesap silinsin mi?",
+      "dialogDescription": "{name} · bireysel hesap",
+      "permanent": "Hesap ve giriş bilgileri kalıcı olarak silinir. Bu işlem geri alınamaz.",
+      "keptRecords": "Ödeme ve abonelik kayıtları yasal saklama için kalır; hesapla bağı kopar.",
+      "confirmPhone": "Onay için telefonun son 4 hanesini yazın",
+      "confirmEmail": "Onay için e-posta adresini tam yazın",
+      "confirmAccountId": "Onay için hesap kimliğinin ilk 8 karakterini yazın ({id})",
+      "confirm": "Hesabı sil",
+      "confirmAnyway": "Yine de sil",
+      "activeSubscriptionTitle": "Hesapta etkin AI Koç hakkı var",
+      "deleted": "Hesap silindi.",
+      "notConfigured": "Bireysel sunucu henüz kurulmadı."
     }
   }
 }

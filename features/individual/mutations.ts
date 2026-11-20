@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
+import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
 import { individualApi } from "./api";
 import { individualKeys } from "./queries";
 
@@ -28,4 +28,27 @@ export function useSetCampaignCodeDisabled() {
 export function useMarkWebPaymentRefunded() {
   const invalidate = useInvalidateIndividual();
   return useMutation({ mutationFn: (orderId: string) => individualApi.markWebPaymentRefunded(orderId), onSuccess: invalidate });
+}
+
+/** "Mağazadan yeniden çek": açık kart (ve mağaza sekmesi) yeniden okunur. */
+export function useResyncStoreSubscription() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({
+    mutationFn: ({ userId, subscriptionId }: { userId: string; subscriptionId: string }) =>
+      individualApi.resyncStoreSubscription(userId, subscriptionId),
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * "Hesabı sil": diğer Bireysel listeleri yenilenir; silinen hesabın kartı yeniden ÇEKİLMEZ (ekranı çağıran temizler,
+ * sonuç gcTime 0 ile önbellekten düşer).
+ */
+export function useDeleteIndividualUser() {
+  const qc = useQueryClient();
+  const usersKey = individualKeys.users()[1];
+  return useMutation({
+    mutationFn: ({ userId, ...input }: { userId: string } & IndividualUserDeleteInput) => individualApi.deleteUser(userId, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: individualKeys.all, predicate: (query) => query.queryKey[1] !== usersKey }),
+  });
 }

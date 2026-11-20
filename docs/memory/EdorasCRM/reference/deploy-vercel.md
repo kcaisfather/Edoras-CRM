@@ -59,6 +59,7 @@ hafıza güncellemesi) ve onu yayınla. `Co-Authored-By: Claude` satırı sorun 
 | `PARASUT_PRODUCT_ID` | faturadaki hizmet (boşsa `EDORAS-LISANS` kodlu hizmet açılır) | hayır |
 | `KCA_TURSO_DATABASE_URL` + `KCA_TURSO_AUTH_TOKEN` | Yönetim (Yönetim Görevleri, Network, Toplantı Notları): KCA Panel'in Turso veritabanı — değerler KCA Panel Vercel projesindeki `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`. **Production'a eklendi (2026-10-14; URL Config, token Secret).** Yoksa sayfa "ayarlanmamış" der | token **evet** |
 | `KCA_EDORAS_PROJECT_ID` | Edoras ana projesinin KCA kimliği (boşsa adı "Edoras" olan tek ana proje) | hayır |
+| `EDORAS_INDIVIDUAL_URL` + `EDORAS_CRM_INTERNAL_SECRET` | Bireysel → Kullanıcı ara'nın iki düğmesi ("Mağazadan yeniden çek", "Hesabı sil"): panelin BİREYSEL sunucusunun kökü (ör. `https://bireysel.edorasapp.ai`, sondaki `/` atılır) + panelin `CRM_INTERNAL_SECRET`'iyle AYNI sır (`openssl rand -hex 32`). Yalnız sunucu (NEXT_PUBLIC değil). Biri boşsa düğmeler "Bireysel sunucu henüz kurulmadı." der (uç 503 CONFIG_MISSING); arama + kart yine çalışır. **TR'de henüz tanımlı değil (2026-11-20).** | sır **evet** |
 
 ## Dağıtım sonrası
 

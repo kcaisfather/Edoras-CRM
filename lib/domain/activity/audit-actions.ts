@@ -33,6 +33,11 @@ export const AUDIT_ACTIONS = [
   // AI Koç web ödemesi "iade edildi" işaretlendi (Edoras 420 `individual_refund_web_payment`; iade PayTR'de elle): sipariş
   // numarası + erişim kapandı mı yazılır; ödeyenin adı / e-postası / telefonu yazılmaz.
   "WEB_PAYMENT_REFUND_MARKED",
+  // Bireysel → Kullanıcı ara (G9): mağaza aboneliği panelin bireysel sunucusundan yeniden çekildi (kayıt = abonelik
+  // kimliği; ayrıntı yalnız sonuç + durum) / bireysel hesap silindi (kayıt = Edoras kullanıcı kimliği; ayrıntı yalnız
+  // etkin hak uyarısı onaylandı mı). Ad, telefon, e-posta YAZILMAZ; arama işlem kaydına yazılmaz.
+  "INDIVIDUAL_STORE_RESYNCED",
+  "INDIVIDUAL_ACCOUNT_DELETED",
   // Edoras mesajlaşma (modül açıkken): kurum anahtarı (anahtar + yeni durum) / öğretmenin "Velilerle mesajlaşma"
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",
@@ -167,6 +172,8 @@ export const AUDIT_ENTITY_TYPES = [
   "flashcard_deck",
   "campaign_code",
   "web_payment",
+  "store_subscription",
+  "individual_account",
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];

@@ -1,4 +1,4 @@
-# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri + Mağaza abonelikleri
+# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri + Mağaza abonelikleri + Kullanıcı ara
 
 B2C görev 93'ün CRM tarafı (19.11 grill KA4 / KA8 / KA12). Menüde **Bireysel** grubu, yalnız ADMIN. Panel tarafı: YKS
 deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, migration `418_class_join_codes_and_referrals.sql`.
@@ -104,9 +104,66 @@ AI Koç'un uygulama içi (App Store / Google Play) abonelikleri — B2C mağaza 
 - Saf kurallar `lib/domain/individual/store-subscriptions.ts` (testli; ürün kimlikleri panel `AI_COACH_WEB_PRODUCTS` kopyası),
   okuma `lib/server/edoras.ts` sonunda, bileşenler `StoreSubscriptionsTab` + `StoreSubscriptionsTable`.
 
+## Kullanıcı ara (`/individual/users`)
+
+Tek bir bireysel hesabı bulup salt okunur kartını açar; iki düğme — B2C görev G9, grill CG1–CG4 (2026-11-20). **Liste /
+gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-support.ts` + `utils/supabase/individual-crm-support.ts`.
+
+> ⚠️ **2026-11-20: kodlandı, commit'siz** (dal `b2c-kampanya-kodlari`). Arama + kart migration beklemez (eksik alanı gizler);
+> iki düğme panelin bireysel sunucusu ve iki env tanımlanınca çalışır.
+
+- **Arama (CG1):** tek kutu, cep telefonu YA DA e-posta, yalnız TAM eşleşme. Telefon yalnız TR cep: `0532 123 45 67`,
+  `5321234567`, `+90 532…`, `90532…` → `05XXXXXXXXX` (panel `normalizeMobilePhone` kopyası); `profiles.phone in (05…, 5…)`
+  + telefonla girişin yapay adresi `profiles.email = 5…@edoras.com`. E-posta kırpılır + küçük harf, `profiles.email` eşit.
+  Yapay adresle (`5…@edoras.com`) arama telefon aramasına döner. Harf içeren yazı (ad) ve bozuk girdi 400 "Cep telefonu
+  (05xx…) ya da e-posta yaz." (istemci de aynı kuralla önce denetler). Arama URL'ye yazılmaz, işlem kaydına yazılmaz.
+- **Kapsam (CG2):** bulunabilen = bireysel kurumda (`institutions.is_individual`) öğrenci satırı VAR ya da
+  `individual_subscriptions` satırı (user_id / claimed_user_id) ya da `individual_web_payments` satırı (user_id). Dışarıda
+  kalan ya da olmayan → aynı nötr metin "Bu bilgiyle bireysel hesap ya da AI Koç alımı bulunamadı." (okul hesabı sızmaz).
+  Birden çok hesap eşleşirse (seyrek) seçim listesi: ad + hesap türü + açılış (en çok 10); kart `?userId=` ile açılır,
+  kapsam yeniden denetlenir. Olgular aday hesaplar için TOPLU okunur (sorgu sayısı hesap sayısından bağımsız).
+- **Kart:** ad, telefon, e-posta (yapay `@edoras.com` / `@internal.local` adresi gösterilmez → "E-posta yok"), hesap açılışı
+  + son giriş (Auth `getUserById`; `profiles.created_at` güvenilir değil, okunmaz — Auth okunamazsa kart yine açılır), hesap
+  kimliği, hesap türü: "Bireysel" / "Kurum öğrencisi · <kurum adı>" (okul verisi gösterilmez) / "Öğrenci kaydı yok".
+  **Bireysel kayıt** (yalnız bireysel öğrenci satırında): seviye (öğrencide tutulmaz → `term_student_classes` → etkin dönemin
+  `classes.grade_level`; 13 = Mezun), il (416), getiren (`student_referrals`: kampanya kodu + adı / kurum kodu + kurum adı /
+  öğretmen daveti + özel ders kurumu adı), "Nereden duydun?" (418). **AI Koç hakları:** her `individual_subscriptions`
+  satırı (App Store / Google Play / Web / Hediye), ürün, durum (web / hediye dönemi geçince "Bitti" — panel
+  `effectiveSubscriptionStatus`), dönem sonu, yenileme + son eşitleme + "Deneme" rozeti (421), yalnız `claimed_user_id`
+  eşleşirse "Bağlanamadı · çift abonelik"; etkin olan üstte. **Web ödemeleri:** son 20 (her durum; ödenmemişler
+  "Tamamlanmadı" / "Başarısız", ödenmişler Web ödemeleri ekranıyla aynı durum).
+- **Eksik migration (canlıda 416/418/420/421 YOK):** 42703 → temel sütunlarla yeniden okunur (il yok, getiren yalnız öğretmen
+  daveti, abonelikte yenileme / deneme / son eşitleme sütunu yok, çift abonelik aranmaz, web ödemesinde devir yok);
+  PGRST205 / 42P01 → "Nereden duydun?" alanı ve Web ödemeleri bölümü gizli. Hiçbiri 500 vermez.
+- **"Mağazadan yeniden çek" (CG3):** yalnız ios/android satırında. CRM abonelik bu hesabın mı (user_id ya da claimed_user_id)
+  ve mağaza satırı mı denetler (değilse 404), sonra `POST {EDORAS_INDIVIDUAL_URL}/api/public/crm-individual/store-resync
+  { subscriptionId }`. Bildirim: "Mağazadan güncellendi: Etkin · dönem sonu …" / "Mağaza bu aboneliği tanımıyor." /
+  ürün tanınmadı / "Bireysel sunucu henüz kurulmadı."; kart yeniden okunur. İşlem kaydı `INDIVIDUAL_STORE_RESYNCED`, tür
+  `store_subscription`, kimlik = abonelik kimliği, ayrıntı `{ result, status }`.
+- **"Hesabı sil" (CG4):** yalnız bireysel hesap. Engel (`deleteBlock`, düğme gösterilmez + sunucu 409
+  INDIVIDUAL_NOT_DELETABLE): yönetici / öğretmen üyeliği ya da süper yönetici → personel; bireysel OLMAYAN kurumda öğrenci
+  satırı ya da üyelik (veli dahil) → kurum kaydı; bireysel öğrenci satırı yok → bireysel değil. Bireysel kaydın KENDİ
+  kurumundaki `institution_users` (rol `student`) satırı engel DEĞİL (kayıt akışı bu satırı yazar). Onay: telefonun son 4
+  hanesi (telefon yoksa e-postanın tamamı; ikisi de yoksa hesap kimliğinin ilk 8 karakteri); düğme eşleşince açılır, sunucu
+  DB + Auth'taki bilgiyle yeniden denetler (eşleşmezse 400). Sonra `POST …/delete-account { userId, acknowledgeSubscription }`.
+  Panel 409 `active_subscription` → 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION, panelin hazır Türkçe uyarısı pencerede, düğme "Yine de
+  sil" (`acknowledgeSubscription: true`). Başarıda kart temizlenir, "Hesap silindi.". İşlem kaydı `INDIVIDUAL_ACCOUNT_DELETED`,
+  tür `individual_account`, kimlik + etiket = kullanıcı kimliği, ayrıntı `{ acknowledgedSubscription }` (ad / telefon /
+  e-posta YOK).
+- **Panel çağrısı** (`lib/server/individual-panel.ts`, yorum saf `lib/domain/individual/panel-actions.ts`): POST + JSON,
+  başlık `x-edoras-crm-secret`, `Cache-Control: no-store`, 15 sn zaman aşımı, yönlendirme hata sayılır (sır başka adrese
+  gitmesin). Env yoksa ya da panel 403 (sır uyuşmuyor) / 503 `not_configured` → 503 CONFIG_MISSING (sır sızmaz). Ağ hatası,
+  zaman aşımı, metinsiz 5xx → 502 INDIVIDUAL_SERVER_UNREACHABLE "Bireysel sunucuya ulaşılamadı.". Panelin 400 / 404 / 409 /
+  500 / 502 `error` metni `fields.message` ile ekrana geçer (INDIVIDUAL_PANEL_ERROR; en çok 500 karakter).
+- Dosyalar: kurallar `lib/domain/individual/user-lookup.ts` + `panel-actions.ts` (testli), okuma `lib/server/edoras.ts`
+  sonunda, akış `lib/server/individual-users.ts`, uçlar `app/api/individual/users/**` (`GET ?q | ?userId`, `POST
+  [userId]/subscriptions/[subscriptionId]/resync`, `POST [userId]/delete`), ekran `IndividualUsersPage` + `IndividualUserCard`
+  + `IndividualUserDeleteDialog`, metinler `individual.users.*`.
+
 ## Dosyalar
 
-`lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,schemas,types}.ts` · `lib/server/individual.ts` (+ Edoras erişimi
+`lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,user-lookup,panel-actions,schemas,types}.ts`
+· `lib/server/individual.ts` + `lib/server/individual-users.ts` + `lib/server/individual-panel.ts` (+ Edoras erişimi
 `lib/server/edoras.ts` sonunda) · `app/api/individual/**` · `features/individual/` · `app/individual/**` · metinler
 `messages/features/individual.tr.json` (`individual.*`).
 
@@ -117,4 +174,8 @@ AI Koç'un uygulama içi (App Store / Google Play) abonelikleri — B2C mağaza 
   yok (yalnız "Önerilen iade"). Gerekirse 420/421'e `refunded_kurus` + fonksiyona parametre (şema kararı, kullanıcıda).
 
 - Kodun adı / sahibi / son günü sonradan düzenlenemez (karar yok; gerekirse kapat + yeni kod).
+- ~~Kullanıcı ara ↔ panel silme kapısı uyuşmazlığı~~ DÜZELDİ 2026-11-20: panel `handleCrmDeleteAccount` artık yalnız bireysel
+  OLMAYAN kurumdaki üyeliği ya da her yerde admin/teacher rolünü engel sayar (`blockingMembershipCount`, panel
+  `lib/individual-crm-support.ts` + test); bireysel kurumdaki rol `student` üyeliği engel değil — CRM `deleteBlock` ile aynı.
+- `EDORAS_INDIVIDUAL_URL` + `EDORAS_CRM_INTERNAL_SECRET` TR CRM ortamında henüz tanımlı değil; panelde `CRM_INTERNAL_SECRET`.
 - B2C 77c "Öğretmenler" sayfası ayrı iş; aynı **Bireysel** menü grubuna girmesi düşünüldü.

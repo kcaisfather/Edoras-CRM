@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { usePermissions } from "@/features/auth";
+import { ApiError } from "@/lib/api/client";
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import { parsePeriodParam, periodToRange } from "@/lib/utils/date";
 import { individualApi } from "./api";
@@ -15,7 +16,12 @@ export const individualKeys = {
   webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
   storeSubscriptions: (q: StoreSubscriptionQuery) =>
     [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
+  users: () => [...individualKeys.all, "users"] as const,
+  userLookup: (target: UserLookupTarget) => [...individualKeys.users(), target.kind, target.value] as const,
 };
+
+/** Kullanıcı ara: kutudaki yazı (`query`) ya da seçim listesinden hesap (`user`). */
+export type UserLookupTarget = { kind: "query"; value: string } | { kind: "user"; value: string };
 
 /** Bireysel ekranları yalnız ADMIN: yetkisiz kullanıcı için istek atılmaz (uçlar da CRM_AGENT'a 403 döner). */
 function useAdminEnabled() {
@@ -68,6 +74,31 @@ export function useWebPayments(month: string) {
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
+  });
+}
+
+/** 4xx (bozuk girdi, kapsam / yetki) tekrar denenmez; ağ / 5xx bir kez. */
+function retryServerErrors(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
+  return failureCount < 1;
+}
+
+/**
+ * Kullanıcı ara (G9): hedef yokken istek atılmaz. Sonuç kişisel veri taşır → önbellekte kısa kalır ve sayfadan çıkınca
+ * atılır (gcTime 0). Arama URL'ye yazılmaz (telefon / e-posta tarayıcı geçmişine düşmesin).
+ */
+export function useUserLookup(target: UserLookupTarget | null) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: target ? individualKeys.userLookup(target) : [...individualKeys.users(), "idle"],
+    queryFn: ({ signal }) => {
+      const t = target as UserLookupTarget;
+      return t.kind === "query" ? individualApi.findUser(t.value, signal) : individualApi.userCard(t.value, signal);
+    },
+    enabled: enabled && target !== null,
+    staleTime: 0,
+    gcTime: 0,
+    retry: retryServerErrors,
   });
 }
 

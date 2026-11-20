@@ -6,11 +6,14 @@ Tarayıcı (React Query, features/*) ──► /api/* (Next 16 route handler, ap
                                         ├──► CRM projesi orishbqniebbgdanazrp (service_role, lib/supabase/server.ts)
                                         │      crm_* tabloları, RPC'ler, CRM personel Auth'u
                                         ├──► Edoras canlı DB bmjkpxbrmwxuildwakly (service_role)
-                                        │      YALNIZ lib/server/edoras.ts (kurum listesi, demo açma, panel modülü, mesajlaşma yetkileri, kurum yöneticisi hesapları, Bireysel kampanya kodları + AI Koç web ödemeleri + mağaza abonelikleri)
+                                        │      YALNIZ lib/server/edoras.ts (kurum listesi, demo açma, panel modülü, mesajlaşma yetkileri, kurum yöneticisi hesapları, Bireysel kampanya kodları + AI Koç web ödemeleri + mağaza abonelikleri + Kullanıcı ara kartı)
                                         │      ve lib/server/edoras-usage.ts (salt okunur kullanım sinyali)
                                         ├──► KCA Panel Turso DB (kca-panel.vercel.app'in veritabanı, HTTP /v2/pipeline)
                                         │      YALNIZ lib/server/kca.ts + kca-store.ts: Yönetim Görevleri, Toplantı Notları,
                                         │      Network — yalnız Edoras etiketli, bağlı KCA hesabının yetkisiyle
+                                        ├──► Edoras BİREYSEL sunucusu (EDORAS_INDIVIDUAL_URL, sır x-edoras-crm-secret)
+                                        │      YALNIZ lib/server/individual-panel.ts: Kullanıcı ara → "Mağazadan yeniden
+                                        │      çek" + "Hesabı sil" (/api/public/crm-individual/*; CRM'de mağaza anahtarı yok)
                                         └──► Dış: Resend (lib/server/mail.ts), Paraşüt (lib/server/parasut-client.ts)
 ```
 

@@ -25,6 +25,7 @@ import {
   NotebookPen,
   SquareKanban,
   Users,
+  UserSearch,
   Workflow,
 } from "lucide-react";
 import { useCurrentUser, usePermissions } from "@/features/auth";
@@ -54,6 +55,7 @@ export type NavTranslationKey =
   | "individualCampaignCodes"
   | "individualChannelReport"
   | "individualWebPayments"
+  | "individualUsers"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -145,6 +147,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/individual/channel-report", icon: Megaphone, translationKey: "individualChannelReport", adminOnly: true },
       // AI Koç web ödemeleri (Edoras 420): ödeyenin kişisel verisi + tutar + iade işareti → yalnız ADMIN.
       { href: "/individual/web-payments", icon: Wallet, translationKey: "individualWebPayments", adminOnly: true },
+      // Kullanıcı ara (G9): tek bireysel hesabın kartı + "Mağazadan yeniden çek" / "Hesabı sil" → yalnız ADMIN.
+      { href: "/individual/users", icon: UserSearch, translationKey: "individualUsers", adminOnly: true },
     ],
   },
   {

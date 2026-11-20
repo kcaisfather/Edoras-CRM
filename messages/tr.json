@@ -99,7 +99,11 @@
         "KCA_TASK_NOT_REVIEW": "Görev onay beklemiyor.",
         "KCA_UNAVAILABLE": "KCA Panel veritabanına (Turso) ulaşılamadı. Biraz sonra tekrar deneyin.",
         "TOO_FEW_CARDS": "Onay için destede en az 4 kart kalmalı.",
-        "CAMPAIGN_CODE_TAKEN": "Bu kod zaten var (kapatılmış kodlar dahil). Başka bir kod yazın."
+        "CAMPAIGN_CODE_TAKEN": "Bu kod zaten var (kapatılmış kodlar dahil). Başka bir kod yazın.",
+        "INDIVIDUAL_SERVER_UNREACHABLE": "Bireysel sunucuya ulaşılamadı.",
+        "INDIVIDUAL_PANEL_ERROR": "Bireysel sunucu işlemi tamamlayamadı.",
+        "INDIVIDUAL_ACTIVE_SUBSCRIPTION": "Hesapta etkin bir AI Koç hakkı var.",
+        "INDIVIDUAL_NOT_DELETABLE": "Bu hesap CRM'den silinemez."
       }
     },
     "cancel": "İptal",
@@ -258,7 +262,9 @@
     "individualChannelReport": "Kanal Raporu",
     "individualChannelReportDescription": "Bireysel kayıtları kim getirdi ve \"Nereden duydun?\" dağılımı",
     "individualWebPayments": "Web Ödemeleri",
-    "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası, iade işareti ve mağaza abonelikleri"
+    "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası, iade işareti ve mağaza abonelikleri",
+    "individualUsers": "Kullanıcı ara",
+    "individualUsersDescription": "Bireysel hesabı telefon ya da e-postayla bul: AI Koç hakları, mağazadan yeniden çekme ve hesap silme"
   },
   "shell": {
     "infoTip": {

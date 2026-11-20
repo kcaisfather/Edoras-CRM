@@ -43,8 +43,10 @@ Supabase'e taşındı. Bu klasör ajanlar ve ekip için **modüler hafızadır**
 - Ayarlar ve ekip (personel, iç kurumlar, hata kaydı, KVKK) → [modules/settings-team.md](modules/settings-team.md)
 - **Bireysel (B2C, 2026-11-19, commit'siz):** Kampanya kodları (Edoras `campaign_codes`'a yazar) + Kanal raporu (kayıtları
   kim getirdi) + Web ödemeleri (AI Koç, muhasebe Excel'i, "İade edildi" işareti, mağazaya devredilen ödemede önerilen iade)
-  + aynı sayfada salt okunur "Mağaza abonelikleri" sekmesi (2026-11-20); yalnız ADMIN; ⚠️ panel migration 418 / 420 / 421
-  uygulanmadan ekranlar canlıda açılmaz → [modules/individual-b2c.md](modules/individual-b2c.md)
+  + aynı sayfada salt okunur "Mağaza abonelikleri" sekmesi (2026-11-20) + **Kullanıcı ara** (G9, 2026-11-20: tek hesabın
+  kartı; "Mağazadan yeniden çek" / "Hesabı sil" panelin bireysel sunucusuna HTTP — env `EDORAS_INDIVIDUAL_URL` +
+  `EDORAS_CRM_INTERNAL_SECRET`); yalnız ADMIN; ⚠️ panel migration 418 / 420 / 421 uygulanmadan ekranlar canlıda açılmaz
+  (Kullanıcı ara açılır, eksik alanları gizler) → [modules/individual-b2c.md](modules/individual-b2c.md)
 - **Yönetim (KCA Panel ortak verisi, 2026-10-14):** Yönetim Görevleri, Network, Toplantı Notları — KCA Panel'in Turso
   veritabanı, yalnız Edoras etiketli → [modules/management-kca.md](modules/management-kca.md)
 

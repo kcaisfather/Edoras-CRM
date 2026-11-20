@@ -37,7 +37,10 @@ Repo: `Desktop/Edoras-CRM` → GitHub `kcaisfather/Edoras-CRM` (`main`).
    + `student_signup_sources`'u yalnız sayı olarak okur — YKS migration 418, `docs/memory/EdorasCRM/modules/individual-b2c.md`),
    **AI Koç web ödemeleri** (yalnız ADMIN: `individual_web_payments` + `students.full_name` salt okuma, muhasebe CSV'si; tek
    yazma YKS 420 `individual_refund_web_payment` — "İade edildi" işareti, öğrencinin AI Koç dönemini hemen kapatır; aynı
-   sayfada salt okunur "Mağaza abonelikleri" sekmesi: `individual_subscriptions` ios/android satırları, YKS 421).
+   sayfada salt okunur "Mağaza abonelikleri" sekmesi: `individual_subscriptions` ios/android satırları, YKS 421),
+   **Bireysel → Kullanıcı ara** (yalnız ADMIN, G9: tek hesabın kartı telefon / e-posta TAM eşleşmeyle, SALT okuma; iki
+   düğme — "Mağazadan yeniden çek", "Hesabı sil" — Edoras DB'ye değil panelin BİREYSEL sunucusuna HTTP ile gider:
+   `lib/server/individual-panel.ts`, env `EDORAS_INDIVIDUAL_URL` + `EDORAS_CRM_INTERNAL_SECRET`; CRM'de mağaza anahtarı yok).
    **Edoras şeması değiştirilmez**; şema gerçeği edoras-admin'dedir (`docs/memory/YKS/data-model.md`).
    **Üçüncü kaynak KCA Panel (Turso, kca-panel.vercel.app — Yönetim menüsü):** yalnız `lib/server/kca.ts` + `kca-store.ts`;
    yalnız Edoras etiketli kayıtlar (kök "Edoras" ana projesi + alt projeleri), KCA Panel yetkisiyle (personel KCA hesabını

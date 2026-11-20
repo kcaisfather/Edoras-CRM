@@ -58,6 +58,14 @@ import {
   type WebPaymentRow,
   type WebPaymentRow420,
 } from "@/lib/domain/individual/web-payments";
+import type {
+  InstitutionRef,
+  MembershipRow,
+  ReferralRow,
+  StudentPlacementRow,
+  UserSubscriptionRow,
+  UserWebPaymentRow,
+} from "@/lib/domain/individual/user-lookup";
 import type { Compensator } from "./compensation";
 
 /**
@@ -72,7 +80,9 @@ import type { Compensator } from "./compensation";
  * `profiles.is_active` — yalnız role='admin' üyeliği olan kullanıcıda, kurallar lib/domain/institutions/edoras-accounts.ts)
  * ve Bireysel (B2C) kampanya kodları (`campaign_codes` ekle / kapat / yeniden aç — Edoras migration 418; kanal raporu
  * `student_referrals` + `student_signup_sources`'u SALT okur, kurallar lib/domain/individual/) ve AI Koç web ödemeleri
- * (`individual_web_payments` + `students` ad SALT okuma; tek yazma 420 `individual_refund_web_payment` — "iade edildi").
+ * (`individual_web_payments` + `students` ad SALT okuma; tek yazma 420 `individual_refund_web_payment` — "iade edildi")
+ * ve Kullanıcı ara (G9: tek hesabın kartı, SALT okuma — "Mağazadan yeniden çek" / "Hesabı sil" buradan değil, panelin
+ * bireysel sunucusundan gider: lib/server/individual-panel.ts).
  */
 
 export interface EdorasInstitution {
@@ -1172,4 +1182,311 @@ export async function listEdorasStoreSubscriptionsPage(q: StoreSubscriptionQuery
   const { data, error } = await query.order("updated_at", { ascending: false }).order("id").range(from, to);
   if (error) throw storeSchemaError(dbError(error));
   return (data ?? []) as StoreSubscriptionRow[];
+}
+
+// --- Bireysel (B2C): Kullanıcı ara (G9, CG1–CG4) — SALT OKUMA; iki düğme panelin bireysel sunucusundan gider ---
+//
+// Tek hesap kartı için okunanlar: `profiles` (ad, telefon, e-posta), Auth (açılış + son giriş), `students` + `institutions`
+// (kapsam + hesap türü), `institution_users` (silme engeli), `individual_subscriptions` (403 + 421), `individual_web_payments`
+// (420 + 421), bireysel kayıt (`term_student_classes` → seviye, 416 `students.city`, 412/418 `student_referrals`, 418
+// `student_signup_sources`). Eksik migration bölümü / alanı gizler, kart 500 vermez:
+//   • sütun yok (42703): 416 il, 418 getiren sütunları, 421 abonelik / ödeme sütunları → temel sütunlarla yeniden okunur;
+//   • tablo yok (PGRST205 / 42P01): 418 "Nereden duydun?", 420 web ödemeleri → alan yok.
+// Arama satır başına sorgu atmaz: aday hesaplar (en çok 20) için olgular toplu okunur. CRM bu tablolara YAZMAZ.
+
+/** PostgREST "tablo yok" (PGRST205) / Postgres 42P01 → dbError 503 CONFIG_MISSING; yalnız eksik migration'a düşmek için. */
+function isMissingTable(err: unknown): boolean {
+  return err instanceof HttpError && (err.reason === "schema:PGRST205" || err.reason === "schema:42P01");
+}
+
+/** Edoras `profiles` (+ süper yönetici bayrağı: silme engeli). */
+export type EdorasLookupProfile = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  is_super_admin: boolean | null;
+};
+
+const LOOKUP_PROFILE_COLUMNS = "id, full_name, phone, email, is_super_admin";
+/** Aynı telefon / e-postayla en çok bu kadar hesap okunur (pratikte 1–2). */
+const LOOKUP_PROFILE_LIMIT = 20;
+
+function mergeProfiles(...lists: (EdorasLookupProfile[] | null)[]): EdorasLookupProfile[] {
+  const byId = new Map<string, EdorasLookupProfile>();
+  for (const list of lists) for (const row of list ?? []) if (!byId.has(row.id)) byId.set(row.id, row);
+  return [...byId.values()];
+}
+
+/** Telefonla: `profiles.phone` (kanonik + eski 10 hane) ya da telefonla girişin yapay adresi (`profiles.email`). */
+export async function findEdorasProfilesByPhone(variants: string[], loginEmail: string): Promise<EdorasLookupProfile[]> {
+  const db = getEdorasAdminClient();
+  const [byPhone, byLogin] = await Promise.all([
+    db.from("profiles").select(LOOKUP_PROFILE_COLUMNS).in("phone", variants).limit(LOOKUP_PROFILE_LIMIT),
+    db.from("profiles").select(LOOKUP_PROFILE_COLUMNS).eq("email", loginEmail).limit(LOOKUP_PROFILE_LIMIT),
+  ]);
+  if (byPhone.error) throw dbError(byPhone.error);
+  if (byLogin.error) throw dbError(byLogin.error);
+  return mergeProfiles(byPhone.data as EdorasLookupProfile[] | null, byLogin.data as EdorasLookupProfile[] | null);
+}
+
+/** E-postayla: `profiles.email` TAM eşleşme (küçük harf). */
+export async function findEdorasProfilesByEmail(email: string): Promise<EdorasLookupProfile[]> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("profiles")
+    .select(LOOKUP_PROFILE_COLUMNS)
+    .eq("email", email)
+    .limit(LOOKUP_PROFILE_LIMIT);
+  if (error) throw dbError(error);
+  return (data ?? []) as EdorasLookupProfile[];
+}
+
+/** Kimlikle profil (kart, silme öncesi denetim). Yoksa null. */
+export async function getEdorasLookupProfile(userId: string): Promise<EdorasLookupProfile | null> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("profiles")
+    .select(LOOKUP_PROFILE_COLUMNS)
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  return (data as EdorasLookupProfile | null) ?? null;
+}
+
+export type EdorasAuthAccountInfo = { email: string | null; createdAt: string | null; lastSignInAt: string | null };
+
+/** Giriş hesabı (Auth): adres, açılış, son giriş. Kullanıcı yoksa null; başka hata 502 (adres / kimlik loglanmaz). */
+export async function getEdorasAuthAccountInfo(userId: string): Promise<EdorasAuthAccountInfo | null> {
+  const { data, error } = await getEdorasAdminClient().auth.admin.getUserById(userId);
+  if (error) {
+    if (error.status === 404) return null;
+    throw new HttpError(502, "INTERNAL", undefined, `edoras:getUser:${error.status ?? "?"}`);
+  }
+  if (!data.user) return null;
+  return {
+    email: data.user.email ?? null,
+    createdAt: data.user.created_at ?? null,
+    lastSignInAt: data.user.last_sign_in_at ?? null,
+  };
+}
+
+export type EdorasLookupFacts = {
+  students: StudentPlacementRow[];
+  memberships: MembershipRow[];
+  institutions: Map<string, InstitutionRef>;
+  subscriptionUserIds: Set<string>;
+  webPaymentUserIds: Set<string>;
+};
+
+/** Hesapların AI Koç hak sahipliği (user_id + çift abonelikte claimed_user_id). 421 yoksa yalnız user_id. */
+async function listSubscriptionOwners(db: SupabaseClient, userIds: string[]): Promise<Set<string>> {
+  const owners = new Set<string>();
+  const ids = userIds.join(",");
+  const full = await db
+    .from("individual_subscriptions")
+    .select("user_id, claimed_user_id")
+    .or(`user_id.in.(${ids}),claimed_user_id.in.(${ids})`)
+    .limit(1000);
+  if (!full.error) {
+    for (const row of (full.data ?? []) as { user_id: string | null; claimed_user_id: string | null }[]) {
+      if (row.user_id) owners.add(row.user_id);
+      if (row.claimed_user_id) owners.add(row.claimed_user_id);
+    }
+    return owners;
+  }
+  const err = dbError(full.error);
+  if (!isMissingColumn(err)) throw err;
+  const base = await db.from("individual_subscriptions").select("user_id").in("user_id", userIds).limit(1000);
+  if (base.error) throw dbError(base.error);
+  for (const row of (base.data ?? []) as { user_id: string | null }[]) if (row.user_id) owners.add(row.user_id);
+  return owners;
+}
+
+/** Web ödemesi olan hesaplar (her durum). 420 yoksa boş. */
+async function listWebPaymentOwners(db: SupabaseClient, userIds: string[]): Promise<Set<string>> {
+  const { data, error } = await db.from("individual_web_payments").select("user_id").in("user_id", userIds).limit(1000);
+  if (error) {
+    const err = dbError(error);
+    if (isMissingTable(err)) return new Set();
+    throw err;
+  }
+  return new Set(((data ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter((id): id is string => !!id));
+}
+
+/**
+ * Aday hesapların (en çok 20) kapsam + silme olguları, toplu: öğrenci satırları, üyelikler, ilgili kurumların adı +
+ * bireysel bayrağı, AI Koç hakkı ve web ödemesi sahipliği. Sorgu sayısı hesap sayısından bağımsız. `userIds` UUID olmalı
+ * (PostgREST `or` süzgecine yazılır).
+ */
+export async function getEdorasLookupFacts(userIds: string[]): Promise<EdorasLookupFacts> {
+  const db = getEdorasAdminClient();
+  const [students, memberships, subscriptionUserIds, webPaymentUserIds] = await Promise.all([
+    db.from("students").select("id, user_id, institution_id").in("user_id", userIds).limit(1000),
+    db.from("institution_users").select("user_id, institution_id, role").in("user_id", userIds).limit(1000),
+    listSubscriptionOwners(db, userIds),
+    listWebPaymentOwners(db, userIds),
+  ]);
+  if (students.error) throw dbError(students.error);
+  if (memberships.error) throw dbError(memberships.error);
+  const studentRows = (students.data ?? []) as StudentPlacementRow[];
+  const membershipRows = (memberships.data ?? []) as MembershipRow[];
+
+  const institutionIds = [
+    ...new Set([...studentRows, ...membershipRows].map((r) => r.institution_id).filter((id): id is string => !!id)),
+  ];
+  const institutions = new Map<string, InstitutionRef>();
+  for (let i = 0; i < institutionIds.length; i += 200) {
+    const { data, error } = await db.from("institutions").select("id, name, is_individual").in("id", institutionIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+    for (const row of (data ?? []) as { id: string; name: string; is_individual: boolean | null }[]) {
+      institutions.set(row.id, { name: row.name, isIndividual: row.is_individual === true });
+    }
+  }
+  return { students: studentRows, memberships: membershipRows, institutions, subscriptionUserIds, webPaymentUserIds };
+}
+
+const USER_SUBSCRIPTION_COLUMNS_403 = "id, user_id, platform, product_id, status, current_period_end, created_at, updated_at";
+
+/** Hesabın AI Koç hakları (user_id ya da claimed_user_id). 421 yoksa yalnız user_id + temel sütunlar (`storeColumns: false`). */
+export async function listEdorasUserSubscriptions(userId: string): Promise<{ rows: UserSubscriptionRow[]; storeColumns: boolean }> {
+  const db = getEdorasAdminClient();
+  const full = await db
+    .from("individual_subscriptions")
+    .select(STORE_SUBSCRIPTION_COLUMNS)
+    .or(`user_id.eq.${userId},claimed_user_id.eq.${userId}`)
+    .order("updated_at", { ascending: false })
+    .limit(50);
+  if (!full.error) return { rows: (full.data ?? []) as UserSubscriptionRow[], storeColumns: true };
+  const err = dbError(full.error);
+  if (!isMissingColumn(err)) throw err;
+  const base = await db
+    .from("individual_subscriptions")
+    .select(USER_SUBSCRIPTION_COLUMNS_403)
+    .eq("user_id", userId)
+    .order("updated_at", { ascending: false })
+    .limit(50);
+  if (base.error) throw dbError(base.error);
+  return { rows: (base.data ?? []) as UserSubscriptionRow[], storeColumns: false };
+}
+
+export type EdorasSubscriptionOwnerRow = { id: string; user_id: string | null; claimed_user_id: string | null; platform: string };
+
+/** "Mağazadan yeniden çek" öncesi: aboneliğin sahibi + platformu. Yoksa null; 421 yoksa `claimed_user_id` null. */
+export async function getEdorasSubscriptionOwner(subscriptionId: string): Promise<EdorasSubscriptionOwnerRow | null> {
+  const db = getEdorasAdminClient();
+  const full = await db
+    .from("individual_subscriptions")
+    .select("id, user_id, claimed_user_id, platform")
+    .eq("id", subscriptionId)
+    .maybeSingle();
+  if (!full.error) return (full.data as EdorasSubscriptionOwnerRow | null) ?? null;
+  const err = dbError(full.error);
+  if (!isMissingColumn(err)) throw err;
+  const base = await db.from("individual_subscriptions").select("id, user_id, platform").eq("id", subscriptionId).maybeSingle();
+  if (base.error) throw dbError(base.error);
+  const row = base.data as Omit<EdorasSubscriptionOwnerRow, "claimed_user_id"> | null;
+  return row ? { ...row, claimed_user_id: null } : null;
+}
+
+// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar). İkincisi 421'in devir sütunu olmadan.
+const USER_WEB_PAYMENT_COLUMNS =
+  "provider_order_id, product_id, months, amount_kurus, status, settle_outcome, period_end, paid_at, refunded_at, created_at, takeover_at";
+const USER_WEB_PAYMENT_COLUMNS_420 =
+  "provider_order_id, product_id, months, amount_kurus, status, settle_outcome, period_end, paid_at, refunded_at, created_at";
+
+/** Hesabın web ödemeleri, en yeni üstte (420 `(user_id, created_at desc)` indeksi). 420 yoksa null; 421 yoksa devir alanı yok. */
+export async function listEdorasUserWebPayments(userId: string, limit: number): Promise<UserWebPaymentRow[] | null> {
+  const db = getEdorasAdminClient();
+  const full = await db
+    .from("individual_web_payments")
+    .select(USER_WEB_PAYMENT_COLUMNS)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (!full.error) return (full.data ?? []) as UserWebPaymentRow[];
+  const err = dbError(full.error);
+  if (isMissingTable(err)) return null;
+  if (!isMissingColumn(err)) throw err;
+  const base = await db
+    .from("individual_web_payments")
+    .select(USER_WEB_PAYMENT_COLUMNS_420)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (base.error) {
+    const baseErr = dbError(base.error);
+    if (isMissingTable(baseErr)) return null;
+    throw baseErr;
+  }
+  return (base.data ?? []) as UserWebPaymentRow[];
+}
+
+export type EdorasIndividualRecordRaw = {
+  gradeLevel: number | null;
+  /** 416 yoksa `undefined`. */
+  city: string | null | undefined;
+  referral: ReferralRow | null;
+  /** 418 yoksa `undefined`. */
+  heardFrom: string | null | undefined;
+};
+
+/**
+ * Bireysel öğrenci satırının kayıt bilgisi (ham): seviye (dönem sınıfından — etkin dönem önce, yoksa en yeni; seviye
+ * öğrencide tutulmaz), 416 il, 412/418 getiren, 418 "Nereden duydun?". Eksik migration'ın alanı `undefined` döner.
+ */
+export async function getEdorasIndividualRecordRaw(studentId: string): Promise<EdorasIndividualRecordRaw> {
+  const db = getEdorasAdminClient();
+  type GradeRef = { grade_level: number | null };
+  type TermRef = { is_active: boolean | null };
+  type PlacementRow = { created_at: string; classes: GradeRef | GradeRef[] | null; academic_terms: TermRef | TermRef[] | null };
+  const [placements, city, referral, heard] = await Promise.all([
+    db
+      .from("term_student_classes")
+      .select("created_at, classes(grade_level), academic_terms(is_active)")
+      .eq("student_id", studentId)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    db.from("students").select("city").eq("id", studentId).maybeSingle(),
+    db
+      .from("student_referrals")
+      .select("source, tutor_institution_id, institution_id, campaign_code_id")
+      .eq("student_id", studentId)
+      .maybeSingle(),
+    db.from("student_signup_sources").select("heard_from").eq("student_id", studentId).maybeSingle(),
+  ]);
+  // Seviye yalnız gösterim: dönem sınıfı okunamazsa (gömme ilişkisi vb.) kart açılır, seviye boş kalır.
+  if (placements.error) console.error(`[edoras] seviye okunamadı (${dbError(placements.error).reason})`);
+  const rows = placements.error ? [] : ((placements.data ?? []) as unknown as PlacementRow[]);
+  const current = rows.find((r) => single(r.academic_terms)?.is_active === true) ?? rows[0];
+  const gradeLevel = current ? (single(current.classes)?.grade_level ?? null) : null;
+
+  let cityValue: string | null | undefined;
+  if (city.error) {
+    const err = dbError(city.error);
+    if (!isMissingColumn(err)) throw err;
+    cityValue = undefined;
+  } else {
+    cityValue = (city.data as { city: string | null } | null)?.city ?? null;
+  }
+
+  let referralRow: ReferralRow | null;
+  if (referral.error) {
+    const err = dbError(referral.error);
+    if (!isMissingColumn(err)) throw err;
+    // 418 öncesi: yalnız öğretmen daveti (412).
+    const base = await db.from("student_referrals").select("source, tutor_institution_id").eq("student_id", studentId).maybeSingle();
+    if (base.error) throw dbError(base.error);
+    referralRow = (base.data as ReferralRow | null) ?? null;
+  } else {
+    referralRow = (referral.data as ReferralRow | null) ?? null;
+  }
+
+  let heardFrom: string | null | undefined;
+  if (heard.error) {
+    const err = dbError(heard.error);
+    if (!isMissingTable(err)) throw err;
+    heardFrom = undefined;
+  } else {
+    heardFrom = (heard.data as { heard_from: string } | null)?.heard_from ?? null;
+  }
+  return { gradeLevel, city: cityValue, referral: referralRow, heardFrom };
 }

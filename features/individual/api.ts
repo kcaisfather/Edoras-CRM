@@ -1,8 +1,10 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import { isApiErrorCode } from "@/lib/api/error-codes";
-import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
+import type { StoreResyncResult } from "@/lib/domain/individual/panel-actions";
+import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
+import type { UserLookupResult } from "@/lib/domain/individual/user-lookup";
 import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
 
 /**
@@ -15,6 +17,9 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
  *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult ("İade edildi" işareti)
  *   GET  /api/individual/store-subscriptions?group&platform&sandbox&page → StoreSubscriptionList (salt okunur)
+ *   GET  /api/individual/users?q | ?userId          → UserLookupResult (Kullanıcı ara: kart / seçim / bulunamadı)
+ *   POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/resync → StoreResyncResult ("Mağazadan yeniden çek")
+ *   POST /api/individual/users/{userId}/delete      → { deleted: true } ("Hesabı sil"; 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION)
  */
 export const individualApi = {
   campaignCodes: (signal?: AbortSignal) => apiRequest<CampaignCode[]>("/api/individual/campaign-codes", { signal }),
@@ -37,6 +42,19 @@ export const individualApi = {
     });
     return apiRequest<StoreSubscriptionList>(`/api/individual/store-subscriptions?${params.toString()}`, { signal });
   },
+  /** Kullanıcı ara: telefon ya da e-posta (TAM eşleşme). */
+  findUser: (q: string, signal?: AbortSignal) =>
+    apiRequest<UserLookupResult>(`/api/individual/users?q=${encodeURIComponent(q)}`, { signal }),
+  /** Kullanıcı kartı kimlikle (seçim listesi). */
+  userCard: (userId: string, signal?: AbortSignal) =>
+    apiRequest<UserLookupResult>(`/api/individual/users?userId=${encodeURIComponent(userId)}`, { signal }),
+  resyncStoreSubscription: (userId: string, subscriptionId: string) =>
+    apiRequest<StoreResyncResult>(
+      `/api/individual/users/${encodeURIComponent(userId)}/subscriptions/${encodeURIComponent(subscriptionId)}/resync`,
+      { method: "POST" }
+    ),
+  deleteUser: (userId: string, input: IndividualUserDeleteInput) =>
+    apiRequest<{ deleted: true }>(`/api/individual/users/${encodeURIComponent(userId)}/delete`, { method: "POST", body: input }),
   markWebPaymentRefunded: (orderId: string) =>
     apiRequest<RefundResult>(`/api/individual/web-payments/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
   /** Muhasebe dosyası (Blob, Excel TR CSV). Hata gövdesi { error: { code } } ise ApiError olarak atılır. */

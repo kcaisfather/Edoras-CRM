@@ -166,7 +166,9 @@
       "question": "Havuz sorusu",
       "flashcard_deck": "Bilgi kartı destesi",
       "campaign_code": "Kampanya kodu",
-      "web_payment": "AI Koç web ödemesi"
+      "web_payment": "AI Koç web ödemesi",
+      "store_subscription": "AI Koç mağaza aboneliği",
+      "individual_account": "Bireysel hesap"
     },
     "actions": {
       "DEMO_CREATED": "Demo kurum açıldı",
@@ -188,6 +190,8 @@
       "CAMPAIGN_CODE_DISABLED": "Kampanya kodu kapatıldı",
       "CAMPAIGN_CODE_ENABLED": "Kampanya kodu yeniden açıldı",
       "WEB_PAYMENT_REFUND_MARKED": "AI Koç web ödemesi iade edildi olarak işaretlendi",
+      "INDIVIDUAL_STORE_RESYNCED": "AI Koç mağaza aboneliği mağazadan yeniden çekildi",
+      "INDIVIDUAL_ACCOUNT_DELETED": "Bireysel hesap silindi",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",
       "TEACHER_MESSAGING_SCOPE_CHANGED": "Öğretmenin velilerle mesajlaşma yetkisi değişti",
       "EDORAS_ADMIN_EMAIL_CHANGED": "Kurum yöneticisinin giriş e-postası değişti",
@@ -334,7 +338,9 @@
       "shared": "Ekiple paylaşılan",
       "ai": "AI işlesin",
       "done": "İşlendi",
-      "accessClosed": "AI Koç erişimi kapandı"
+      "accessClosed": "AI Koç erişimi kapandı",
+      "result": "Sonuç",
+      "acknowledgedSubscription": "Etkin hak uyarısı onaylandı"
     }
   }
 }

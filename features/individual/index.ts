@@ -6,3 +6,4 @@ export { CampaignCodesPage } from "./components/CampaignCodesPage";
 export { ChannelReportPage } from "./components/ChannelReportPage";
 export { IndividualUsersPage } from "./components/IndividualUsersPage";
 export { WebPaymentsPage } from "./components/WebPaymentsPage";
+export { SchoolReportsPage } from "./components/SchoolReportsPage";

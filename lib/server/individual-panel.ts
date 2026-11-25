@@ -9,12 +9,23 @@ import {
   STORE_RESYNC_PATH,
   STORE_RESYNC_TIMEOUT_MS,
   interpretDeleteAccountResponse,
+  interpretPanelJsonResponse,
   interpretStoreResyncResponse,
   normalizeIndividualUrl,
   type PanelCallError,
   type PanelCallOutcome,
   type StoreResyncResult,
 } from "@/lib/domain/individual/panel-actions";
+import {
+  SCHOOL_MERGE_PATH,
+  SCHOOL_REPORT_PDF_PATH,
+  SCHOOL_REPORTS_PATH,
+  SCHOOL_REPORTS_TIMEOUT_MS,
+  parseSchoolReportList,
+  schoolReportFileNameFrom,
+  type SchoolMergeInput,
+  type SchoolReportList,
+} from "@/lib/domain/individual/school-reports";
 
 /**
  * Panelin BİREYSEL sunucusuna (G9 CG3) giden iki iç çağrı — "Mağazadan yeniden çek" ve "Hesabı sil". CRM'de mağaza
@@ -101,4 +112,54 @@ export async function requestPanelAccountDelete(userId: string, acknowledgeSubsc
     { timeoutMs: DELETE_ACCOUNT_TIMEOUT_MS, timeoutMessage: DELETE_TIMEOUT_MESSAGE }
   );
   return unwrap(interpretDeleteAccountResponse(status, body));
+}
+
+// ── Okul raporları (görev 127) ─────────────────────────────────────────────────────────────────
+
+/** Türkiye geneli denemenin kurum/okul grupları. Sıralar yayınlanmadıysa 409 (panel metniyle). */
+export async function requestPanelSchoolReports(examId?: string): Promise<SchoolReportList> {
+  const { status, body } = await postToPanel(SCHOOL_REPORTS_PATH, examId ? { examId } : {}, { timeoutMs: SCHOOL_REPORTS_TIMEOUT_MS });
+  return unwrap(interpretPanelJsonResponse(status, body, parseSchoolReportList, "school-reports"));
+}
+
+/** İki okul adı grubunu birleştir ya da birleştirmeyi geri al (`staff` panelde kayda yazılır). */
+export async function requestPanelSchoolMerge(input: SchoolMergeInput, staff: string | null): Promise<{ done: true }> {
+  const { status, body } = await postToPanel(SCHOOL_MERGE_PATH, { ...input, staff }, { timeoutMs: SCHOOL_REPORTS_TIMEOUT_MS });
+  return unwrap(
+    interpretPanelJsonResponse(
+      status,
+      body,
+      (b) => (b && typeof b === "object" && ("merged" in b || "unmerged" in b) ? { done: true as const } : null),
+      "school-merge"
+    )
+  );
+}
+
+/** Bir kurum/okulun raporu: PDF baytları + dosya adı. Hata gövdesi JSON'dur, ortak eşlemeden geçer. */
+export async function requestPanelSchoolReportPdf(groupKey: string, examId?: string): Promise<{ pdf: ArrayBuffer; fileName: string }> {
+  const { baseUrl, secret } = panelConfig();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SCHOOL_REPORTS_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${baseUrl}${SCHOOL_REPORT_PDF_PATH}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", [CRM_SECRET_HEADER]: secret },
+      body: JSON.stringify(examId ? { groupKey, examId } : { groupKey }),
+      cache: "no-store",
+      redirect: "error",
+      signal: controller.signal,
+    });
+    if (res.status === 200 && (res.headers.get("content-type") ?? "").startsWith("application/pdf")) {
+      return { pdf: await res.arrayBuffer(), fileName: schoolReportFileNameFrom(res.headers.get("content-disposition")) };
+    }
+    const body: unknown = await res.json().catch(() => null);
+    const outcome = interpretPanelJsonResponse<never>(res.status === 200 ? 502 : res.status, body, () => null, "school-pdf");
+    throw toHttpError(outcome.ok ? { status: 500, code: "INTERNAL", message: null, reason: "panel:school-pdf:unexpected" } : outcome.error);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    const timedOut = err instanceof Error && err.name === "AbortError";
+    throw new HttpError(502, "INDIVIDUAL_SERVER_UNREACHABLE", undefined, timedOut ? PANEL_TIMEOUT_REASON : "panel:network");
+  } finally {
+    clearTimeout(timer);
+  }
 }

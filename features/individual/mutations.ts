@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
+import type { SchoolMergeInput } from "@/lib/domain/individual/school-reports";
 import { individualApi } from "./api";
 import { individualKeys } from "./queries";
 
@@ -51,4 +52,10 @@ export function useDeleteIndividualUser() {
     mutationFn: ({ userId, ...input }: { userId: string } & IndividualUserDeleteInput) => individualApi.deleteUser(userId, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: individualKeys.all, predicate: (query) => query.queryKey[1] !== usersKey }),
   });
+}
+
+/** Okul adı birleştir / geri al (görev 127): okul listesi yenilenir. */
+export function useMergeSchools() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({ mutationFn: (input: SchoolMergeInput) => individualApi.mergeSchools(input), onSuccess: invalidate });
 }

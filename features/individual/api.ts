@@ -4,6 +4,7 @@ import type { StoreResyncResult } from "@/lib/domain/individual/panel-actions";
 import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
+import type { SchoolMergeInput, SchoolReportList } from "@/lib/domain/individual/school-reports";
 import type { UserLookupResult } from "@/lib/domain/individual/user-lookup";
 import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
 
@@ -21,6 +22,9 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/users?userId               → UserLookupResult (kart / seçim / bulunamadı)
  *   POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/resync → StoreResyncResult ("Mağazadan yeniden çek")
  *   POST /api/individual/users/{userId}/delete      → { deleted: true } ("Hesabı sil"; 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION)
+ *   GET  /api/individual/school-reports             → SchoolReportList (Türkiye geneli deneme okul raporları, görev 127)
+ *   POST /api/individual/school-reports/merge       → { done: true } (okul adı birleştir / geri al)
+ *   POST /api/individual/school-reports/pdf         → PDF (Blob)
  */
 export const individualApi = {
   campaignCodes: (signal?: AbortSignal) => apiRequest<CampaignCode[]>("/api/individual/campaign-codes", { signal }),
@@ -68,6 +72,25 @@ export const individualApi = {
       const body: unknown = await res.json().catch(() => null);
       const code = (body as { error?: { code?: unknown } } | null)?.error?.code;
       throw new ApiError("Export failed", res.status, isApiErrorCode(code) ? code : null);
+    }
+    return res.blob();
+  },
+  schoolReports: (signal?: AbortSignal) => apiRequest<SchoolReportList>("/api/individual/school-reports", { signal }),
+  mergeSchools: (input: SchoolMergeInput) =>
+    apiRequest<{ done: true }>("/api/individual/school-reports/merge", { method: "POST", body: input }),
+  /** Okul raporu PDF'i (Blob). Hata gövdesi { error: { code, fields } } ise ApiError (panel metni `fields.message`). */
+  schoolReportPdf: async (groupKey: string, examId: string): Promise<Blob> => {
+    const res = await fetch("/api/individual/school-reports/pdf", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ groupKey, examId }),
+    });
+    if (!res.ok) {
+      const body: unknown = await res.json().catch(() => null);
+      const error = (body as { error?: { code?: unknown; fields?: Record<string, string> } } | null)?.error;
+      throw new ApiError("School report failed", res.status, isApiErrorCode(error?.code) ? error.code : null, error?.fields);
     }
     return res.blob();
   },

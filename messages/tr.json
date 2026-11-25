@@ -264,7 +264,9 @@
     "individualWebPayments": "Web Ödemeleri",
     "individualWebPaymentsDescription": "AI Koç web ödemeleri, muhasebe dosyası, iade işareti ve mağaza abonelikleri",
     "individualUsers": "Kullanıcı ara",
-    "individualUsersDescription": "Bireysel hesabı telefon ya da e-postayla bul: AI Koç hakları, mağazadan yeniden çekme ve hesap silme"
+    "individualUsersDescription": "Bireysel hesabı telefon ya da e-postayla bul: AI Koç hakları, mağazadan yeniden çekme ve hesap silme",
+    "individualSchoolReports": "Okul raporları",
+    "individualSchoolReportsDescription": "Türkiye geneli denemeye katılan her okul ve dershane için PDF rapor"
   },
   "shell": {
     "infoTip": {

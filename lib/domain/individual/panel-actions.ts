@@ -137,3 +137,17 @@ export function interpretDeleteAccountResponse(status: number, body: unknown): P
   }
   return { ok: false, error: commonError(status, body) };
 }
+
+/** Genel 200 + ayrıştırıcı yorumu (Okul raporları, görev 127): 409 vb. panel metniyle INDIVIDUAL_PANEL_ERROR olur. */
+export function interpretPanelJsonResponse<T>(
+  status: number,
+  body: unknown,
+  parse: (body: unknown) => T | null,
+  what: string
+): PanelCallOutcome<T> {
+  if (status === 200) {
+    const value = parse(body);
+    return value ? { ok: true, value } : { ok: false, error: UNEXPECTED(what) };
+  }
+  return { ok: false, error: commonError(status, body) };
+}

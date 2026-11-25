@@ -17,6 +17,7 @@ export const individualKeys = {
   storeSubscriptions: (q: StoreSubscriptionQuery) =>
     [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
   users: () => [...individualKeys.all, "users"] as const,
+  schoolReports: () => [...individualKeys.all, "school-reports"] as const,
   userLookup: (target: UserLookupTarget) => [...individualKeys.users(), target.kind, target.value] as const,
 };
 
@@ -111,5 +112,17 @@ export function useStoreSubscriptions(query: StoreSubscriptionQuery) {
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
+  });
+}
+
+/** Okul raporları (görev 127): sıralar yayınlanmadıysa 409 — tekrar denemek anlamsız, retry yok. */
+export function useSchoolReports() {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.schoolReports(),
+    queryFn: ({ signal }) => individualApi.schoolReports(signal),
+    enabled,
+    staleTime: 60 * 1000,
+    retry: false,
   });
 }

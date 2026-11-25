@@ -25,6 +25,7 @@ import {
   NotebookPen,
   SquareKanban,
   Users,
+  School,
   UserSearch,
   Workflow,
 } from "lucide-react";
@@ -56,6 +57,7 @@ export type NavTranslationKey =
   | "individualChannelReport"
   | "individualWebPayments"
   | "individualUsers"
+  | "individualSchoolReports"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -149,6 +151,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/individual/web-payments", icon: Wallet, translationKey: "individualWebPayments", adminOnly: true },
       // Kullanıcı ara (G9): tek bireysel hesabın kartı + "Mağazadan yeniden çek" / "Hesabı sil" → yalnız ADMIN.
       { href: "/individual/users", icon: UserSearch, translationKey: "individualUsers", adminOnly: true },
+      // Okul raporları (görev 127): Türkiye geneli deneme okul/kurum raporu PDF + okul adı birleştirme → yalnız ADMIN.
+      { href: "/individual/school-reports", icon: School, translationKey: "individualSchoolReports", adminOnly: true },
     ],
   },
   {

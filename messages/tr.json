@@ -266,7 +266,9 @@
     "individualUsers": "Kullanıcı ara",
     "individualUsersDescription": "Bireysel hesabı telefon ya da e-postayla bul: AI Koç hakları, mağazadan yeniden çekme ve hesap silme",
     "individualSchoolReports": "Okul raporları",
-    "individualSchoolReportsDescription": "Türkiye geneli denemeye katılan her okul ve dershane için PDF rapor"
+    "individualSchoolReportsDescription": "Türkiye geneli denemeye katılan her okul ve dershane için PDF rapor",
+    "individualAiCost": "Yapay zekâ maliyeti",
+    "individualAiCostDescription": "Bireysel hesapların aylık Soru Çözücü maliyeti: kişi, fotoğraf ve mesaj başına"
   },
   "shell": {
     "infoTip": {

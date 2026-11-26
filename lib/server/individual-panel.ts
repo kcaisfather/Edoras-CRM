@@ -16,6 +16,7 @@ import {
   type PanelCallOutcome,
   type StoreResyncResult,
 } from "@/lib/domain/individual/panel-actions";
+import { AI_COST_PATH, AI_COST_TIMEOUT_MS, parseAiCostReport, type AiCostReport } from "@/lib/domain/individual/ai-cost";
 import {
   SCHOOL_MERGE_PATH,
   SCHOOL_REPORT_PDF_PATH,
@@ -112,6 +113,14 @@ export async function requestPanelAccountDelete(userId: string, acknowledgeSubsc
     { timeoutMs: DELETE_ACCOUNT_TIMEOUT_MS, timeoutMessage: DELETE_TIMEOUT_MESSAGE }
   );
   return unwrap(interpretDeleteAccountResponse(status, body));
+}
+
+// ── Yapay zekâ maliyeti (görev 96) ────────────────────────────────────────────────────────────
+
+/** Seçili ayın kişi başı yapay zekâ maliyeti. Panelde 431 yoksa 503 CONFIG_MISSING. */
+export async function requestPanelAiCost(month: string): Promise<AiCostReport> {
+  const { status, body } = await postToPanel(AI_COST_PATH, { month }, { timeoutMs: AI_COST_TIMEOUT_MS });
+  return unwrap(interpretPanelJsonResponse(status, body, parseAiCostReport, "ai-cost"));
 }
 
 // ── Okul raporları (görev 127) ─────────────────────────────────────────────────────────────────

@@ -18,6 +18,7 @@ export const individualKeys = {
     [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
   users: () => [...individualKeys.all, "users"] as const,
   schoolReports: () => [...individualKeys.all, "school-reports"] as const,
+  aiCost: (month: string) => [...individualKeys.all, "ai-cost", month] as const,
   userLookup: (target: UserLookupTarget) => [...individualKeys.users(), target.kind, target.value] as const,
 };
 
@@ -116,6 +117,19 @@ export function useStoreSubscriptions(query: StoreSubscriptionQuery) {
 }
 
 /** Okul raporları (görev 127): sıralar yayınlanmadıysa 409 — tekrar denemek anlamsız, retry yok. */
+/** Yapay zekâ maliyeti (görev 96): seçili ayın raporu. */
+export function useAiCost(month: string) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.aiCost(month),
+    queryFn: ({ signal }) => individualApi.aiCost(month, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
 export function useSchoolReports() {
   const enabled = useAdminEnabled();
   return useQuery({

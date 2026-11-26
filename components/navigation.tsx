@@ -26,6 +26,7 @@ import {
   SquareKanban,
   Users,
   School,
+  Cpu,
   UserSearch,
   Workflow,
 } from "lucide-react";
@@ -58,6 +59,7 @@ export type NavTranslationKey =
   | "individualWebPayments"
   | "individualUsers"
   | "individualSchoolReports"
+  | "individualAiCost"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -153,6 +155,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/individual/users", icon: UserSearch, translationKey: "individualUsers", adminOnly: true },
       // Okul raporları (görev 127): Türkiye geneli deneme okul/kurum raporu PDF + okul adı birleştirme → yalnız ADMIN.
       { href: "/individual/school-reports", icon: School, translationKey: "individualSchoolReports", adminOnly: true },
+      // Yapay zekâ maliyeti (görev 96): kişi başı aylık maliyet, kişi adı taşır → yalnız ADMIN.
+      { href: "/individual/ai-cost", icon: Cpu, translationKey: "individualAiCost", adminOnly: true },
     ],
   },
   {

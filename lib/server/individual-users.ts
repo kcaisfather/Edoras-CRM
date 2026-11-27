@@ -55,6 +55,7 @@ import {
   getEdorasSubscriptionOwner,
   grantEdorasGift,
   listEdorasUserGiftEvents,
+  listEdorasUserSocialIdentities,
   listEdorasUserSubscriptions,
   listEdorasUserWebPayments,
   revokeEdorasGift,
@@ -107,12 +108,13 @@ async function loadIndividualRecord(studentId: string): Promise<IndividualRecord
 
 async function buildCard(profile: EdorasLookupProfile, facts: AccountFacts): Promise<IndividualUserCard> {
   const individualStudent = individualStudents(facts)[0] ?? null;
-  const [auth, subscriptions, webPaymentRows, giftEventRows, individual] = await Promise.all([
+  const [auth, subscriptions, webPaymentRows, giftEventRows, individual, socialIdentityRows] = await Promise.all([
     authInfoOrNull(profile.id),
     listEdorasUserSubscriptions(profile.id),
     listEdorasUserWebPayments(profile.id, USER_WEB_PAYMENT_LIMIT),
     listEdorasUserGiftEvents(profile.id, USER_GIFT_EVENT_LIMIT),
     individualStudent ? loadIndividualRecord(individualStudent.id) : Promise.resolve(null),
+    listEdorasUserSocialIdentities(profile.id),
   ]);
   return buildUserCard({
     userId: profile.id,
@@ -123,6 +125,7 @@ async function buildCard(profile: EdorasLookupProfile, facts: AccountFacts): Pro
     subscriptions,
     webPaymentRows,
     giftEventRows,
+    socialIdentityRows,
     now: new Date(),
   });
 }

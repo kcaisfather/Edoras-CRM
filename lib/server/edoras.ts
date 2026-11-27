@@ -63,6 +63,7 @@ import type {
   MembershipRow,
   ReferralRow,
   StudentPlacementRow,
+  UserSocialIdentityRow,
   UserSubscriptionRow,
   UserWebPaymentRow,
 } from "@/lib/domain/individual/user-lookup";
@@ -1423,6 +1424,33 @@ export async function listEdorasUserWebPayments(userId: string, limit: number): 
     throw baseErr;
   }
   return (base.data ?? []) as UserWebPaymentRow[];
+}
+
+// ⚠️ 438 (B2C görev 82, Google + Apple ile giriş) canlıya uygulanmadan `individual_social_identities` YOK → null, kartta
+// bölüm gizli. Apple yenileme belirteci (şifreli) CRM'e HİÇ taşınmaz: yalnız "saklı mı" ikinci, sütunsuz bir sorguyla.
+const SOCIAL_IDENTITY_COLUMNS = "provider, provider_email, created_at, last_used_at";
+
+export async function listEdorasUserSocialIdentities(userId: string): Promise<UserSocialIdentityRow[] | null> {
+  const db = getEdorasAdminClient();
+  const [rows, withToken] = await Promise.all([
+    db.from("individual_social_identities").select(SOCIAL_IDENTITY_COLUMNS).eq("user_id", userId),
+    db
+      .from("individual_social_identities")
+      .select("provider")
+      .eq("user_id", userId)
+      .not("apple_refresh_token", "is", null),
+  ]);
+  for (const result of [rows, withToken]) {
+    if (!result.error) continue;
+    const err = dbError(result.error);
+    if (isMissingTable(err)) return null;
+    throw err;
+  }
+  const stored = new Set((withToken.data ?? []).map((row) => (row as { provider: string }).provider));
+  return ((rows.data ?? []) as Omit<UserSocialIdentityRow, "apple_token_stored">[]).map((row) => ({
+    ...row,
+    apple_token_stored: stored.has(row.provider),
+  }));
 }
 
 export type EdorasIndividualRecordRaw = {

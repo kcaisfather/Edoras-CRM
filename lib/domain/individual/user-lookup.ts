@@ -560,6 +560,57 @@ export function gradeLevelLabel(level: number): string {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Bağlı hesaplar — Google + Apple ile giriş (B2C görev 82, SG16: CRM'de SALT OKUNUR, kaldırma yok)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Edoras `individual_social_identities` (438) satırı; Apple belirtecinin kendisi okunmaz, yalnız saklı mı. */
+export interface UserSocialIdentityRow {
+  provider: string;
+  provider_email: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  apple_token_stored: boolean;
+}
+
+export type SocialProvider = "apple" | "google";
+
+export interface UserSocialIdentity {
+  provider: SocialProvider;
+  /** Sağlayıcının bildirdiği e-posta (Apple'da gizli aktarma adresi olabilir). */
+  email: string | null;
+  /** Apple'ın gizli aktarma adresi mi (`@privaterelay.appleid.com`). */
+  privateRelay: boolean;
+  linkedAt: string;
+  lastUsedAt: string | null;
+  /**
+   * Yalnız Apple: hesap silinince Apple'a iptal gönderebilmek için yenileme belirteci (şifreli) saklı mı. `false` →
+   * silmede Apple iptali yapılamaz (panel günlüğe `apple-revoke-skipped` yazar). Google'da null.
+   */
+  appleTokenStored: boolean | null;
+}
+
+const SOCIAL_PROVIDER_ORDER: readonly SocialProvider[] = ["apple", "google"];
+
+/** Bilinmeyen sağlayıcı satırı atılır; sıra sabit (Apple, Google). */
+export function buildUserSocialIdentities(rows: readonly UserSocialIdentityRow[]): UserSocialIdentity[] {
+  return SOCIAL_PROVIDER_ORDER.flatMap((provider) =>
+    rows
+      .filter((row) => row.provider === provider)
+      .map((row) => {
+        const email = row.provider_email?.trim().toLowerCase() || null;
+        return {
+          provider,
+          email,
+          privateRelay: email?.endsWith("@privaterelay.appleid.com") ?? false,
+          linkedAt: row.created_at,
+          lastUsedAt: row.last_used_at,
+          appleTokenStored: provider === "apple" ? row.apple_token_stored : null,
+        };
+      })
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Kart + seçim listesi (GET /api/individual/users)
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -581,6 +632,8 @@ export interface IndividualUserCard {
   storeColumns: boolean;
   /** 420 yoksa alan yok (bölüm gizli). En yeni üstte, en çok USER_WEB_PAYMENT_LIMIT. */
   webPayments?: UserWebPayment[];
+  /** 438 yoksa alan yok (bölüm gizli). Google / Apple bağları, salt okunur (SG16). */
+  socialIdentities?: UserSocialIdentity[];
   deletion: { allowed: boolean; block: DeleteBlock | null; confirm: DeleteConfirmKind };
   /** "Hediye ver" (440): ücretli hak sürüyorsa kapalı. */
   gift: { allowed: boolean; block: "paid_active" | null };
@@ -616,6 +669,8 @@ export interface UserCardInput {
   webPaymentRows: readonly UserWebPaymentRow[] | null;
   /** 440 yoksa null / yok. */
   giftEventRows?: readonly UserGiftEventRow[] | null;
+  /** 438 yoksa null (ya da verilmezse). */
+  socialIdentityRows?: readonly UserSocialIdentityRow[] | null;
   now: Date;
 }
 
@@ -640,5 +695,6 @@ export function buildUserCard(input: UserCardInput): IndividualUserCard {
   };
   if (input.giftEventRows) card.giftEvents = buildUserGiftEvents(input.giftEventRows).slice(0, USER_GIFT_EVENT_LIMIT);
   if (input.webPaymentRows) card.webPayments = buildUserWebPayments(input.webPaymentRows).slice(0, USER_WEB_PAYMENT_LIMIT);
+  if (input.socialIdentityRows) card.socialIdentities = buildUserSocialIdentities(input.socialIdentityRows);
   return card;
 }

@@ -363,6 +363,24 @@
       "unknownProduct": "Mağazadaki ürün tanınmadı; abonelik güncellenmedi.",
       "notConfigured": "Bireysel sunucu henüz kurulmadı."
     },
+    "socialIdentities": {
+      "title": "Bağlı hesaplar",
+      "hint": "Google / Apple ile giriş. Yalnız görüntüleme; kullanıcı uygulamada Profil'den kaldırır.",
+      "empty": "Bağlı Google ya da Apple hesabı yok.",
+      "providers": {
+        "apple": "Apple",
+        "google": "Google"
+      },
+      "linkedAt": "Bağlandı: {date}",
+      "lastUsedAt": "Son giriş: {date}",
+      "neverUsed": "Bu yolla henüz giriş yok",
+      "noEmail": "E-posta bildirilmedi",
+      "privateRelay": "Apple gizli adresi",
+      "appleToken": {
+        "stored": "Silmede Apple'a iptal gönderilebilir (belirteç şifreli saklı).",
+        "missing": "Apple belirteci saklı değil: hesap silinirse Apple'a iptal gönderilemez."
+      }
+    },
     "webPayments": {
       "title": "Web ödemeleri",
       "hint": "En yeni üstte, en çok 20 ödeme.",

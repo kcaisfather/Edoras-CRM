@@ -356,6 +356,38 @@ function WebPaymentsList({ card }: { card: UserCard }) {
   );
 }
 
+/** Bağlı Google / Apple hesapları (B2C görev 82, SG16): salt okunur, kaldırma yok (438 yoksa bölüm hiç gösterilmez). */
+function SocialIdentitiesList({ card }: { card: UserCard }) {
+  const t = useTranslations("individual.users.socialIdentities");
+  const items = card.socialIdentities ?? [];
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">{t("empty")}</p>;
+  return (
+    <ul className="space-y-2">
+      {items.map((item) => (
+        <li key={item.provider} className="rounded-2xl border border-border/60 bg-card/60 p-3 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold">{t(`providers.${item.provider}`)}</span>
+            <span className="text-muted-foreground tabular-nums">
+              {t("linkedAt", { date: formatTimestampDay(item.linkedAt) })}
+              {" · "}
+              {item.lastUsedAt ? t("lastUsedAt", { date: formatTimestampDayTime(item.lastUsedAt) }) : t("neverUsed")}
+            </span>
+          </div>
+          <p className="text-muted-foreground">
+            {item.email ?? t("noEmail")}
+            {item.privateRelay ? ` (${t("privateRelay")})` : null}
+          </p>
+          {item.appleTokenStored !== null ? (
+            <p className={cn("text-xs", item.appleTokenStored ? "text-muted-foreground" : "text-destructive")}>
+              {item.appleTokenStored ? t("appleToken.stored") : t("appleToken.missing")}
+            </p>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Silme bölümü: uygunsa düğme + onay penceresi; değilse nedeni (sunucu da reddeder, CG4). */
 function DeleteSection({ card, onDeleted }: { card: UserCard; onDeleted: () => void }) {
   const t = useTranslations("individual.users.delete");
@@ -402,6 +434,11 @@ export function IndividualUserCard({ card, onDeleted }: { card: UserCard; onDele
       {card.webPayments ? (
         <Section title={t("webPayments.title")} hint={t("webPayments.hint")}>
           <WebPaymentsList card={card} />
+        </Section>
+      ) : null}
+      {card.socialIdentities ? (
+        <Section title={t("socialIdentities.title")} hint={t("socialIdentities.hint")}>
+          <SocialIdentitiesList card={card} />
         </Section>
       ) : null}
       <DeleteSection card={card} onDeleted={onDeleted} />

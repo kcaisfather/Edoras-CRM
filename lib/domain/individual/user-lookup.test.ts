@@ -373,6 +373,26 @@ describe("kart", () => {
     expect(card.subscriptions).toHaveLength(1);
     expect(card.webPayments).toHaveLength(1);
   });
+  it("bağlı hesaplar (438): Apple önce, gizli adres işaretli, belirteç yalnız Apple'da; tablo yoksa alan yok", () => {
+    expect("socialIdentities" in buildUserCard(input())).toBe(false);
+    expect("socialIdentities" in buildUserCard(input({ socialIdentityRows: null }))).toBe(false);
+    const card = buildUserCard(
+      input({
+        socialIdentityRows: [
+          { provider: "google", provider_email: " Ogrenci@Example.com ", created_at: "2026-11-20T09:00:00Z", last_used_at: null, apple_token_stored: false },
+          { provider: "apple", provider_email: "x1@privaterelay.appleid.com", created_at: "2026-11-21T09:00:00Z", last_used_at: "2026-11-27T09:00:00Z", apple_token_stored: true },
+          { provider: "facebook", provider_email: null, created_at: "2026-11-22T09:00:00Z", last_used_at: null, apple_token_stored: false },
+        ],
+      })
+    );
+    expect(card.socialIdentities).toEqual([
+      { provider: "apple", email: "x1@privaterelay.appleid.com", privateRelay: true, linkedAt: "2026-11-21T09:00:00Z",
+        lastUsedAt: "2026-11-27T09:00:00Z", appleTokenStored: true },
+      { provider: "google", email: "ogrenci@example.com", privateRelay: false, linkedAt: "2026-11-20T09:00:00Z",
+        lastUsedAt: null, appleTokenStored: null },
+    ]);
+    expect(buildUserCard(input({ socialIdentityRows: [] })).socialIdentities).toEqual([]);
+  });
   it("420 yoksa web ödemeleri alanı yok; Auth okunamadıysa tarihler boş", () => {
     const card = buildUserCard(input({ webPaymentRows: null, auth: null }));
     expect("webPayments" in card).toBe(false);

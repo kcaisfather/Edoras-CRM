@@ -40,6 +40,10 @@ export const AUDIT_ACTIONS = [
   "INDIVIDUAL_ACCOUNT_DELETED",
   // Silme çağrısı zaman aşımına uğradı (L1 20.11): panel silmeyi bitirmiş olabilir; ayrıntı yalnız uyarı onayı.
   "INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED",
+  // AI Koç hediyesi elle (440, 27.11): kayıt = Edoras kullanıcı kimliği; ayrıntı yalnız gün + sonuç / abonelik kimliği.
+  // NOT yazılmaz (kişisel olabilir; panelin `individual_gift_events` defterinde).
+  "INDIVIDUAL_GIFT_GRANTED",
+  "INDIVIDUAL_GIFT_REVOKED",
   // Edoras mesajlaşma (modül açıkken): kurum anahtarı (anahtar + yeni durum) / öğretmenin "Velilerle mesajlaşma"
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",

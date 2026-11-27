@@ -2,7 +2,21 @@ import "server-only";
 
 import { HttpError, type StaffContext } from "@/lib/api/server";
 import type { StoreResyncResult } from "@/lib/domain/individual/panel-actions";
-import type { IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
+import {
+  GIFT_MESSAGES,
+  USER_GIFT_EVENT_LIMIT,
+  isGiftReject,
+  parseGiftGrantResult,
+  parseGiftRevokeResult,
+  type GiftGrantResult,
+  type GiftReject,
+  type GiftRevokeResult,
+} from "@/lib/domain/individual/gifts";
+import type {
+  IndividualGiftGrantInput,
+  IndividualGiftRevokeInput,
+  IndividualUserDeleteInput,
+} from "@/lib/domain/individual/schemas";
 import { STORE_PLATFORMS } from "@/lib/domain/individual/store-subscriptions";
 import {
   DELETE_BLOCK_MESSAGES,
@@ -39,8 +53,11 @@ import {
   getEdorasLookupFacts,
   getEdorasLookupProfile,
   getEdorasSubscriptionOwner,
+  grantEdorasGift,
+  listEdorasUserGiftEvents,
   listEdorasUserSubscriptions,
   listEdorasUserWebPayments,
+  revokeEdorasGift,
   type EdorasAuthAccountInfo,
   type EdorasLookupProfile,
 } from "./edoras";
@@ -90,13 +107,24 @@ async function loadIndividualRecord(studentId: string): Promise<IndividualRecord
 
 async function buildCard(profile: EdorasLookupProfile, facts: AccountFacts): Promise<IndividualUserCard> {
   const individualStudent = individualStudents(facts)[0] ?? null;
-  const [auth, subscriptions, webPaymentRows, individual] = await Promise.all([
+  const [auth, subscriptions, webPaymentRows, giftEventRows, individual] = await Promise.all([
     authInfoOrNull(profile.id),
     listEdorasUserSubscriptions(profile.id),
     listEdorasUserWebPayments(profile.id, USER_WEB_PAYMENT_LIMIT),
+    listEdorasUserGiftEvents(profile.id, USER_GIFT_EVENT_LIMIT),
     individualStudent ? loadIndividualRecord(individualStudent.id) : Promise.resolve(null),
   ]);
-  return buildUserCard({ userId: profile.id, profile, auth, facts, individual, subscriptions, webPaymentRows, now: new Date() });
+  return buildUserCard({
+    userId: profile.id,
+    profile,
+    auth,
+    facts,
+    individual,
+    subscriptions,
+    webPaymentRows,
+    giftEventRows,
+    now: new Date(),
+  });
 }
 
 /**
@@ -219,5 +247,72 @@ export async function deleteIndividualAccount(
     entityLabel: userId,
     details: { acknowledgedSubscription: input.acknowledgeSubscription },
   });
+  return result;
+}
+
+// --- AI Koç hediyesi ELLE (440, kullanıcı kararı 27.11) ---
+
+function staffActor(staff: StaffContext): string {
+  return staff.email ?? staff.fullName ?? staff.userId;
+}
+
+/** Panelin reddi → HTTP: alan doğrulaması 400 (Türkçe metin alanda), hesap/satır yok 404, beklenmeyen 500. */
+function giftRejectError(reject: GiftReject, what: "grant" | "revoke"): HttpError {
+  if (reject.reject === "not_found") return new HttpError(404, "NOT_FOUND");
+  if (reject.reject === "invalid" && reject.field === "days") return new HttpError(400, "VALIDATION", { days: GIFT_MESSAGES.daysRange });
+  if (reject.reject === "invalid" && reject.field === "note") return new HttpError(400, "VALIDATION", { note: GIFT_MESSAGES.noteRequired });
+  return new HttpError(500, "INTERNAL", undefined, `gift:${what}:unexpected`);
+}
+
+/**
+ * "Hediye ver": kapsam yeniden denetlenir (dışındaysa 404). Ücretli hak sürüyorsa panel `paid_active` döner — hata
+ * değil, sonuç olarak iletilir (ekran açıklar). İşlem kaydına yalnız gün + sonuç; NOT yazılmaz (panel defterinde).
+ */
+export async function grantIndividualGift(
+  userId: string,
+  input: IndividualGiftGrantInput,
+  staff: StaffContext
+): Promise<GiftGrantResult> {
+  if (!(await scopedFacts(userId))) throw new HttpError(404, "NOT_FOUND");
+  const result = parseGiftGrantResult(await grantEdorasGift(userId, input.days, input.note, staffActor(staff)));
+  if (isGiftReject(result)) throw giftRejectError(result, "grant");
+  if (result.outcome !== "paid_active") {
+    await recordAudit(staff, {
+      action: "INDIVIDUAL_GIFT_GRANTED",
+      entityType: "individual_account",
+      entityId: userId,
+      entityLabel: userId,
+      details: { days: input.days, outcome: result.outcome },
+    });
+  }
+  return result;
+}
+
+/**
+ * "Geri al": satır bu hesabın etkin hediyesi olmalı (değilse 404). Satır hemen biter; zaten bittiyse `not_active`.
+ * İşlem kaydına NOT yazılmaz.
+ */
+export async function revokeIndividualGift(
+  userId: string,
+  subscriptionId: string,
+  input: IndividualGiftRevokeInput,
+  staff: StaffContext
+): Promise<GiftRevokeResult> {
+  if (!(await scopedFacts(userId))) throw new HttpError(404, "NOT_FOUND");
+  const owner = await getEdorasSubscriptionOwner(subscriptionId);
+  if (!owner || owner.user_id !== userId || owner.platform !== "gift") {
+    throw new HttpError(404, "NOT_FOUND");
+  }
+  const result = parseGiftRevokeResult(await revokeEdorasGift(userId, subscriptionId, input.note, staffActor(staff)));
+  if (isGiftReject(result)) throw giftRejectError(result, "revoke");
+  if (result.outcome === "revoked") {
+    await recordAudit(staff, {
+      action: "INDIVIDUAL_GIFT_REVOKED",
+      entityType: "individual_account",
+      entityId: userId,
+      entityLabel: userId,
+      details: { subscriptionId },
+    });
+  }
   return result;
 }

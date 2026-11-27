@@ -193,6 +193,8 @@
       "INDIVIDUAL_STORE_RESYNCED": "AI Koç mağaza aboneliği mağazadan yeniden çekildi",
       "INDIVIDUAL_ACCOUNT_DELETED": "Bireysel hesap silindi",
       "INDIVIDUAL_ACCOUNT_DELETE_UNCONFIRMED": "Bireysel hesap silme denendi, sonuç doğrulanamadı (zaman aşımı)",
+      "INDIVIDUAL_GIFT_GRANTED": "AI Koç hediyesi verildi",
+      "INDIVIDUAL_GIFT_REVOKED": "AI Koç hediyesi geri alındı",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",
       "TEACHER_MESSAGING_SCOPE_CHANGED": "Öğretmenin velilerle mesajlaşma yetkisi değişti",
       "EDORAS_ADMIN_EMAIL_CHANGED": "Kurum yöneticisinin giriş e-postası değişti",

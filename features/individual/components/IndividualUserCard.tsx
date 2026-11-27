@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Gift, Loader2, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiErrorCode, apiErrorFieldDetail } from "@/lib/api/errors";
+import { canRevokeGift, type UserGiftEvent } from "@/lib/domain/individual/gifts";
 import type { StoreStatus } from "@/lib/domain/individual/store-subscriptions";
 import {
   gradeLevelLabel,
@@ -20,6 +21,7 @@ import { formatPayerPhone } from "@/lib/domain/individual/web-payments";
 import { useApiErrorMessage } from "@/lib/hooks/use-api-error-message";
 import { cn } from "@/lib/utils";
 import { useResyncStoreSubscription } from "../mutations";
+import { GiftGrantDialog, GiftRevokeDialog } from "./IndividualGiftDialogs";
 import { IndividualUserDeleteDialog } from "./IndividualUserDeleteDialog";
 import { formatKurus, formatTimestampDay, formatTimestampDayTime } from "./format";
 
@@ -151,6 +153,7 @@ function SubscriptionsTable({ card }: { card: UserCard }) {
   const errorText = useApiErrorMessage();
   const resync = useResyncStoreSubscription();
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<UserSubscription | null>(null);
 
   const run = (item: UserSubscription) => {
     setPendingId(item.id);
@@ -239,12 +242,71 @@ function SubscriptionsTable({ card }: { card: UserCard }) {
                     {t("subscriptions.resync")}
                   </Button>
                 ) : null}
+                {card.giftEvents && canRevokeGift(item) ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setRevoking(item)}>
+                    <Undo2 />
+                    {t("gift.revoke")}
+                  </Button>
+                ) : null}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </table>
+      <GiftRevokeDialog card={card} subscription={revoking} onClose={() => setRevoking(null)} />
     </div>
+  );
+}
+
+/** Hediye geçmişi (440 defteri): kim, ne zaman, kaç gün / geri alma, not. */
+function GiftHistory({ events }: { events: UserGiftEvent[] }) {
+  const t = useTranslations("individual.users.gift");
+  if (events.length === 0) return <p className="text-sm text-muted-foreground">{t("historyEmpty")}</p>;
+  return (
+    <ul aria-label={t("historyLabel")} className="divide-y divide-border/60 rounded-2xl border border-border/60 bg-card/60 text-sm">
+      {events.map((e) => (
+        <li key={e.id} className="space-y-0.5 px-3 py-2">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-medium">
+              {e.kind === "grant" ? t(`history.${e.outcome}`, { days: e.days ?? 0 }) : t(`history.${e.outcome}`)}
+            </span>
+            {e.periodEndAfter && e.outcome !== "paid_active" ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("historyEnd", { date: formatTimestampDay(e.periodEndAfter) })}
+              </span>
+            ) : null}
+          </div>
+          <p className="break-words text-muted-foreground">{e.note}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {t("historyBy", { actor: e.actor, date: formatTimestampDayTime(e.createdAt) })}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Hediye ver" (440): yalnız AI Koç; ücretli hak sürüyorsa kapalı (panel de reddeder). 440 yoksa bölüm gizli. */
+function GiftSection({ card }: { card: UserCard }) {
+  const t = useTranslations("individual.users.gift");
+  const [open, setOpen] = useState(false);
+  if (!card.giftEvents) return null;
+  return (
+    <Section title={t("title")} hint={t("hint")}>
+      {card.gift.allowed ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">{t("grantHint")}</p>
+          <Button type="button" onClick={() => setOpen(true)} className="self-start sm:self-auto">
+            <Gift />
+            {t("grant")}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("blockedPaid")}</p>
+      )}
+      <GiftHistory events={card.giftEvents} />
+      <GiftGrantDialog card={open ? card : null} onClose={() => setOpen(false)} />
+    </Section>
   );
 }
 
@@ -336,6 +398,7 @@ export function IndividualUserCard({ card, onDeleted }: { card: UserCard; onDele
       <Section title={t("subscriptions.title")}>
         <SubscriptionsTable card={card} />
       </Section>
+      <GiftSection card={card} />
       {card.webPayments ? (
         <Section title={t("webPayments.title")} hint={t("webPayments.hint")}>
           <WebPaymentsList card={card} />

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { isIsoDate } from "@/lib/domain/institutions/rules";
+import { GIFT_MAX_DAYS, GIFT_MESSAGES, GIFT_MIN_DAYS, GIFT_NOTE_MAX, GIFT_NOTE_MIN } from "./gifts";
 import { CAMPAIGN_CODE_MESSAGES, CAMPAIGN_OWNER_TYPES, campaignCodeProblem, normalizeCampaignCode } from "./campaign-codes";
 
 /** 418: `char_length(btrim(name|owner_name)) between 1 and 120`. */
@@ -76,3 +77,26 @@ export const individualUserDeleteSchema = z.object({
   acknowledgeSubscription: z.boolean().optional().default(false),
 });
 export type IndividualUserDeleteInput = z.output<typeof individualUserDeleteSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// AI Koç hediyesi — elle (440, 27.11): gün 1–365 + not zorunlu; geri alma notu zorunlu.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const giftNoteSchema = z
+  .string({ error: GIFT_MESSAGES.noteRequired })
+  .trim()
+  .min(GIFT_NOTE_MIN, GIFT_MESSAGES.noteRequired)
+  .max(GIFT_NOTE_MAX, GIFT_MESSAGES.noteTooLong);
+
+export const individualGiftGrantSchema = z.object({
+  days: z
+    .number({ error: GIFT_MESSAGES.daysRange })
+    .int(GIFT_MESSAGES.daysRange)
+    .min(GIFT_MIN_DAYS, GIFT_MESSAGES.daysRange)
+    .max(GIFT_MAX_DAYS, GIFT_MESSAGES.daysRange),
+  note: giftNoteSchema,
+});
+export type IndividualGiftGrantInput = z.output<typeof individualGiftGrantSchema>;
+
+export const individualGiftRevokeSchema = z.object({ note: giftNoteSchema });
+export type IndividualGiftRevokeInput = z.output<typeof individualGiftRevokeSchema>;

@@ -168,6 +168,21 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
   [userId]/subscriptions/[subscriptionId]/resync`, `POST [userId]/delete`), ekran `IndividualUsersPage` + `IndividualUserCard`
   + `IndividualUserDeleteDialog`, metinler `individual.users.*`.
 
+### AI Koç hediyesi — elle (Edoras 440, kullanıcı kararı 27.11)
+
+- Türkiye geneli denemenin otomatik 7 günü KALDIRILDI; hediye yalnız buradan. Kartta "AI Koç hediyesi" bölümü
+  (440 yoksa gizli): **Hediye ver** — hazır 7 / 30 / 90 gün ya da elle 1–365, not ZORUNLU (3–500); ücretli hak
+  (App Store / Google Play / web) sürerken düğme kapalı, panel de `paid_active` döner. Süren hediyeye günler EKLENİR.
+  Etkin hediye satırında **Geri al** (not zorunlu): satır hemen biter, silinmez; üst üste verilen günlerin tamamı gider.
+- Yalnız ADMIN. Uçlar `POST /api/individual/users/{userId}/gift` `{ days, note }` → `{ outcome, periodEnd }`,
+  `POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/revoke-gift` `{ note }` → `{ outcome }`.
+  CRM panel veritabanındaki `individual_crm_grant_gift` / `individual_crm_revoke_gift`'i DOĞRUDAN çağırır (iade gibi;
+  kilit + defter panelde). "Kim verdi" = CRM kullanıcısının e-postası; geçmiş Edoras `individual_gift_events`'ten.
+- İşlem kaydı `INDIVIDUAL_GIFT_GRANTED` (gün + sonuç) / `INDIVIDUAL_GIFT_REVOKED` (abonelik kimliği); NOT yazılmaz.
+- Kod: saf `lib/domain/individual/gifts.ts` (+ test), şemalar `schemas.ts`, Edoras çağrıları `lib/server/edoras.ts`
+  sonu, iş `lib/server/individual-users.ts`, pencereler `features/individual/components/IndividualGiftDialogs.tsx`.
+- 440 canlıya ÇIKMAZ (B2C); 440 yokken bölüm gizli, yazma 503 "henüz kurulmadı".
+
 ## Dosyalar
 
 `lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,user-lookup,panel-actions,schemas,types}.ts`

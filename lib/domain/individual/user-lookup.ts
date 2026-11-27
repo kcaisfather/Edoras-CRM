@@ -22,6 +22,7 @@
  */
 import { PHONE_LOGIN_EMAIL_DOMAIN, isReservedLoginDomain } from "@/lib/domain/institutions/edoras-accounts";
 import { isHeardFrom, isReferralSource, type HeardFrom } from "./campaign-codes";
+import { USER_GIFT_EVENT_LIMIT, buildUserGiftEvents, giftGrantBlock, type UserGiftEvent, type UserGiftEventRow } from "./gifts";
 import { LIVE_STORE_STATUSES, STORE_PLATFORMS, STORE_STATUSES, storeProductLabel, type StoreStatus } from "./store-subscriptions";
 import { webPaymentProductLabel, webPaymentState, type WebPaymentState } from "./web-payments";
 
@@ -581,6 +582,10 @@ export interface IndividualUserCard {
   /** 420 yoksa alan yok (bölüm gizli). En yeni üstte, en çok USER_WEB_PAYMENT_LIMIT. */
   webPayments?: UserWebPayment[];
   deletion: { allowed: boolean; block: DeleteBlock | null; confirm: DeleteConfirmKind };
+  /** "Hediye ver" (440): ücretli hak sürüyorsa kapalı. */
+  gift: { allowed: boolean; block: "paid_active" | null };
+  /** 440 yoksa alan yok (geçmiş gizli, düğmeler "henüz kurulmadı" der). En yeni üstte, en çok USER_GIFT_EVENT_LIMIT. */
+  giftEvents?: UserGiftEvent[];
 }
 
 export interface UserChoice {
@@ -609,12 +614,16 @@ export interface UserCardInput {
   subscriptions: { rows: readonly UserSubscriptionRow[]; storeColumns: boolean };
   /** 420 yoksa null. */
   webPaymentRows: readonly UserWebPaymentRow[] | null;
+  /** 440 yoksa null / yok. */
+  giftEventRows?: readonly UserGiftEventRow[] | null;
   now: Date;
 }
 
 export function buildUserCard(input: UserCardInput): IndividualUserCard {
   const contact = accountContact(input.profile, input.auth?.email);
   const block = deleteBlock(input.facts, input.profile.is_super_admin === true);
+  const subscriptions = buildUserSubscriptions(input.subscriptions.rows, input.userId, input.subscriptions.storeColumns, input.now);
+  const giftBlock = giftGrantBlock(subscriptions);
   const card: IndividualUserCard = {
     userId: input.userId,
     fullName: input.profile.full_name?.trim() || null,
@@ -624,10 +633,12 @@ export function buildUserCard(input: UserCardInput): IndividualUserCard {
     lastSignInAt: input.auth?.lastSignInAt ?? null,
     account: accountKind(input.facts),
     individual: input.individual,
-    subscriptions: buildUserSubscriptions(input.subscriptions.rows, input.userId, input.subscriptions.storeColumns, input.now),
+    subscriptions,
     storeColumns: input.subscriptions.storeColumns,
     deletion: { allowed: block === null, block, confirm: deleteConfirmKind(contact) },
+    gift: { allowed: giftBlock === null, block: giftBlock },
   };
+  if (input.giftEventRows) card.giftEvents = buildUserGiftEvents(input.giftEventRows).slice(0, USER_GIFT_EVENT_LIMIT);
   if (input.webPaymentRows) card.webPayments = buildUserWebPayments(input.webPaymentRows).slice(0, USER_WEB_PAYMENT_LIMIT);
   return card;
 }

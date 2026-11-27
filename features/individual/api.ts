@@ -1,7 +1,13 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import { isApiErrorCode } from "@/lib/api/error-codes";
 import type { StoreResyncResult } from "@/lib/domain/individual/panel-actions";
-import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
+import type { GiftGrantResult, GiftRevokeResult } from "@/lib/domain/individual/gifts";
+import type {
+  CampaignCodeCreateInput,
+  IndividualGiftGrantInput,
+  IndividualGiftRevokeInput,
+  IndividualUserDeleteInput,
+} from "@/lib/domain/individual/schemas";
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import type { AiCostReport } from "@/lib/domain/individual/ai-cost";
@@ -23,6 +29,8 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/users?userId               → UserLookupResult (kart / seçim / bulunamadı)
  *   POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/resync → StoreResyncResult ("Mağazadan yeniden çek")
  *   POST /api/individual/users/{userId}/delete      → { deleted: true } ("Hesabı sil"; 409 INDIVIDUAL_ACTIVE_SUBSCRIPTION)
+ *   POST /api/individual/users/{userId}/gift { days, note } → GiftGrantResult ("Hediye ver", 440)
+ *   POST /api/individual/users/{userId}/subscriptions/{subscriptionId}/revoke-gift { note } → GiftRevokeResult ("Geri al")
  *   GET  /api/individual/school-reports             → SchoolReportList (Türkiye geneli deneme okul raporları, görev 127)
  *   POST /api/individual/school-reports/merge       → { done: true } (okul adı birleştir / geri al)
  *   POST /api/individual/school-reports/pdf         → PDF (Blob)
@@ -62,6 +70,13 @@ export const individualApi = {
     ),
   deleteUser: (userId: string, input: IndividualUserDeleteInput) =>
     apiRequest<{ deleted: true }>(`/api/individual/users/${encodeURIComponent(userId)}/delete`, { method: "POST", body: input }),
+  grantGift: (userId: string, input: IndividualGiftGrantInput) =>
+    apiRequest<GiftGrantResult>(`/api/individual/users/${encodeURIComponent(userId)}/gift`, { method: "POST", body: input }),
+  revokeGift: (userId: string, subscriptionId: string, input: IndividualGiftRevokeInput) =>
+    apiRequest<GiftRevokeResult>(
+      `/api/individual/users/${encodeURIComponent(userId)}/subscriptions/${encodeURIComponent(subscriptionId)}/revoke-gift`,
+      { method: "POST", body: input }
+    ),
   markWebPaymentRefunded: (orderId: string) =>
     apiRequest<RefundResult>(`/api/individual/web-payments/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
   /** Muhasebe dosyası (Blob, Excel TR CSV). Hata gövdesi { error: { code } } ise ApiError olarak atılır. */

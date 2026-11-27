@@ -1,7 +1,12 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { CampaignCodeCreateInput, IndividualUserDeleteInput } from "@/lib/domain/individual/schemas";
+import type {
+  CampaignCodeCreateInput,
+  IndividualGiftGrantInput,
+  IndividualGiftRevokeInput,
+  IndividualUserDeleteInput,
+} from "@/lib/domain/individual/schemas";
 import type { SchoolMergeInput } from "@/lib/domain/individual/school-reports";
 import { individualApi } from "./api";
 import { individualKeys } from "./queries";
@@ -51,6 +56,25 @@ export function useDeleteIndividualUser() {
   return useMutation({
     mutationFn: ({ userId, ...input }: { userId: string } & IndividualUserDeleteInput) => individualApi.deleteUser(userId, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: individualKeys.all, predicate: (query) => query.queryKey[1] !== usersKey }),
+  });
+}
+
+/** "Hediye ver" (440): açık kart yeniden okunur (haklar + hediye geçmişi). */
+export function useGrantGift() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({
+    mutationFn: ({ userId, ...input }: { userId: string } & IndividualGiftGrantInput) => individualApi.grantGift(userId, input),
+    onSuccess: invalidate,
+  });
+}
+
+/** "Geri al" (440): açık kart yeniden okunur. */
+export function useRevokeGift() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({
+    mutationFn: ({ userId, subscriptionId, ...input }: { userId: string; subscriptionId: string } & IndividualGiftRevokeInput) =>
+      individualApi.revokeGift(userId, subscriptionId, input),
+    onSuccess: invalidate,
   });
 }
 

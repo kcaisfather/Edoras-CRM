@@ -67,6 +67,7 @@ import type {
   UserWebPaymentRow,
 } from "@/lib/domain/individual/user-lookup";
 import { emailLookupFilter } from "@/lib/domain/individual/user-lookup";
+import type { UserGiftEventRow } from "@/lib/domain/individual/gifts";
 import type { Compensator } from "./compensation";
 
 /**
@@ -1493,4 +1494,50 @@ export async function getEdorasIndividualRecordRaw(studentId: string): Promise<E
     heardFrom = (heard.data as { heard_from: string } | null)?.heard_from ?? null;
   }
   return { gradeLevel, city: cityValue, referral: referralRow, heardFrom };
+}
+
+// --- Bireysel (B2C): AI Koç hediyesi ELLE (Edoras migration 440, 27.11) ---
+//
+// ⚠️ 440 uygulanmadan `individual_gift_events` ve iki işlev YOK → okumada alan yok (geçmiş gizli), yazmada PGRST202 /
+// 42883 → CONFIG_MISSING (503, "henüz kurulmadı"). Yazma YALNIZ bu iki işlev (satırları CRM yazmaz); kilit + ücretli
+// paket denetimi + defter satırı panelde aynı işlemde.
+
+const USER_GIFT_EVENT_COLUMNS = "id, subscription_id, kind, days, note, actor, outcome, period_end_after, created_at";
+
+/** Kartın "Hediye geçmişi": en yeni üstte. 440 yoksa null. */
+export async function listEdorasUserGiftEvents(userId: string, limit: number): Promise<UserGiftEventRow[] | null> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("individual_gift_events")
+    .select(USER_GIFT_EVENT_COLUMNS)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (!error) return (data ?? []) as UserGiftEventRow[];
+  const err = dbError(error);
+  if (isMissingTable(err)) return null;
+  throw err;
+}
+
+/** "Hediye ver": ham jsonb döner (lib/domain/individual/gifts.ts → parseGiftGrantResult). */
+export async function grantEdorasGift(userId: string, days: number, note: string, actor: string): Promise<unknown> {
+  const { data, error } = await getEdorasAdminClient().rpc("individual_crm_grant_gift", {
+    p_user_id: userId,
+    p_days: days,
+    p_note: note,
+    p_actor: actor,
+  });
+  if (error) throw dbError(error);
+  return data;
+}
+
+/** "Geri al": ham jsonb döner (parseGiftRevokeResult). */
+export async function revokeEdorasGift(userId: string, subscriptionId: string, note: string, actor: string): Promise<unknown> {
+  const { data, error } = await getEdorasAdminClient().rpc("individual_crm_revoke_gift", {
+    p_user_id: userId,
+    p_subscription_id: subscriptionId,
+    p_note: note,
+    p_actor: actor,
+  });
+  if (error) throw dbError(error);
+  return data;
 }

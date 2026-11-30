@@ -26,6 +26,19 @@ describe("yapay zekâ maliyeti (görev 96)", () => {
     expect(parseAiCostReport({ ...body, totals: { ...body.totals, perMessageUsd: null } })?.totals.perMessageUsd).toBeNull();
   });
 
+  it("AI Koç alanları okunur; eski panel göndermezse 0", () => {
+    const withCoach = parseAiCostReport({
+      ...body,
+      totals: { ...body.totals, coachMessages: 3, coachCostUsd: 0.0021 },
+      people: [{ ...body.people[0], coachMessages: 3, coachCostUsd: 0.0021 }],
+    });
+    expect(withCoach?.totals.coachMessages).toBe(3);
+    expect(withCoach?.people[0].coachCostUsd).toBe(0.0021);
+    expect(parseAiCostReport(body)?.people[0].coachMessages).toBe(0);
+    expect(parseAiCostReport(body)?.totals.coachCostUsd).toBe(0);
+    expect(parseAiCostReport({ ...body, totals: { ...body.totals, coachCostUsd: -1 } })).toBeNull();
+  });
+
   it("sözleşme dışı yanıt reddedilir", () => {
     expect(parseAiCostReport(null)).toBeNull();
     expect(parseAiCostReport({ ...body, people: [{ studentId: "s" }] })).toBeNull();

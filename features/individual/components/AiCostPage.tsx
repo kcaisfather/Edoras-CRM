@@ -19,7 +19,7 @@ const REGION_CLASS = "overflow-x-auto rounded-2xl border border-border/60 bg-car
 
 /**
  * Bireysel → Yapay zekâ maliyeti (B2C görev 96): AI Koç fiyatının alt sınırı. Seçili ay (URL `?month=`) için toplamlar
- * ve kişi başı maliyet, en pahalı üstte. Bugünkü tek kaynak Soru Çözücü. Yalnız ADMIN.
+ * ve kişi başı maliyet, en pahalı üstte. Kaynaklar Soru Çözücü + AI Koç plan metni (koç payı ayrı sütunda). Yalnız ADMIN.
  */
 export function AiCostPage() {
   return (
@@ -79,9 +79,10 @@ function Totals({ totals }: { totals: AiCostReport["totals"] }) {
     { label: t("perPerson"), value: formatAiCostUsd(totals.perPersonUsd), hint: t("perPersonHint") },
     { label: t("perPhoto"), value: formatAiCostUsd(totals.perPhotoUsd), hint: t("photoCount", { count: totals.photos }) },
     { label: t("perMessage"), value: formatAiCostUsd(totals.perMessageUsd), hint: t("messageCount", { count: totals.followups }) },
+    { label: t("coachCost"), value: formatAiCostUsd(totals.coachCostUsd), hint: t("coachCount", { count: totals.coachMessages }) },
   ];
   return (
-    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {tiles.map((tile) => (
         <div key={tile.label} className="rounded-2xl border border-border/60 bg-card/60 px-4 py-3">
           <dt className="text-sm text-muted-foreground">{tile.label}</dt>
@@ -108,6 +109,8 @@ function PeopleTable({ report }: { report: AiCostReport }) {
               <TableHead className="text-right">{t("colMessages")}</TableHead>
               <TableHead className="text-right">{t("colPerPhoto")}</TableHead>
               <TableHead className="text-right">{t("colPerMessage")}</TableHead>
+              <TableHead className="text-right">{t("colCoach")}</TableHead>
+              <TableHead className="text-right">{t("colCoachCost")}</TableHead>
               <TableHead className="text-right">{t("colCost")}</TableHead>
               <TableHead className="text-right">{t("colLast")}</TableHead>
             </TableRow>
@@ -121,6 +124,8 @@ function PeopleTable({ report }: { report: AiCostReport }) {
                 <TableCell className="text-right tabular-nums">{person.followups}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatAiCostUsd(person.perPhotoUsd)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatAiCostUsd(person.perMessageUsd)}</TableCell>
+                <TableCell className="text-right tabular-nums">{person.coachMessages}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatAiCostUsd(person.coachCostUsd)}</TableCell>
                 <TableCell className="text-right font-medium tabular-nums">{formatAiCostUsd(person.costUsd)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatTimestampDay(person.lastAt)}</TableCell>
               </TableRow>

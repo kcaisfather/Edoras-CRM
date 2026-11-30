@@ -1,6 +1,6 @@
 /**
  * Kişi başı aylık yapay zekâ maliyeti (B2C görev 96) — panel yanıtının çözülmesi. Saf. Hesap panelde
- * (migration 431 + `lib/individual-ai-cost.ts`); CRM yalnız gösterir.
+ * (migration 431 + 439 + `lib/individual-ai-cost.ts`); CRM yalnız gösterir. Kaynaklar: Soru Çözücü + AI Koç plan metni.
  *   POST /api/public/crm-individual/ai-cost  { month }  → { month, totals, people }
  */
 import { z } from "zod";
@@ -23,6 +23,9 @@ const amounts = {
   perPhotoUsd: money.nullable(),
   /** Maliyeti ölçülmüş takip sorusu yoksa bilinmiyor (null). */
   perMessageUsd: money.nullable(),
+  /** AI Koç plan metni (panel 439, görev 117): sayı ve `costUsd` içindeki payı. 439'suz panel göndermez → 0. */
+  coachMessages: count.default(0),
+  coachCostUsd: money.default(0),
 };
 
 const personSchema = z.object({

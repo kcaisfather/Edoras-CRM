@@ -2,7 +2,7 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
-import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import type { IngestBatchInput, QuestionDecisionInput } from "@/lib/domain/question-pool/schemas";
@@ -34,6 +34,7 @@ export type PoolQuestion = {
   model: string;
   runDate: string;
   body: QuestionBody;
+  difficulty: QuestionDifficulty | null;
   createdAt: string;
   aiVerdict: AiVerdict | null;
   aiConfidence: number | null;
@@ -49,7 +50,7 @@ export type IngestResult = {
 };
 
 const POOL_COLUMNS =
-  "id, source, program, subject, objective_code, model, run_date, body, created_at, ai_verdict, ai_confidence, ai_reason, auto_reviewed";
+  "id, source, program, subject, objective_code, model, run_date, body, difficulty, created_at, ai_verdict, ai_confidence, ai_reason, auto_reviewed";
 
 type PoolRow = {
   id: string;
@@ -60,6 +61,7 @@ type PoolRow = {
   model: string;
   run_date: string;
   body: QuestionBody;
+  difficulty: QuestionDifficulty | null;
   created_at: string;
   ai_verdict: AiVerdict | null;
   ai_confidence: number | null;
@@ -76,6 +78,7 @@ const toDto = (row: PoolRow): PoolQuestion => ({
   model: row.model,
   runDate: row.run_date,
   body: row.body,
+  difficulty: row.difficulty,
   createdAt: row.created_at,
   aiVerdict: row.ai_verdict,
   aiConfidence: row.ai_confidence,
@@ -119,6 +122,7 @@ export async function ingestQuestionBatch(input: IngestBatchInput): Promise<Inge
       model: item.model,
       run_date: input.run_date,
       body: item.body,
+      difficulty: item.difficulty ?? null,
       content_hash: hash,
     });
   }
@@ -199,6 +203,7 @@ async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
     options: row.body.options,
     answer_key: row.body.key,
     explanation: row.body.explanation,
+    difficulty: row.difficulty,
   });
   return "transferred";
 }
@@ -237,6 +242,7 @@ async function decideCore(
       auto_reviewed: actor.kind === "ai",
       reviewed_at: new Date().toISOString(),
       review_note: input.review_note,
+      ...(input.difficulty ? { difficulty: input.difficulty } : {}),
     })
     .eq("id", id)
     .eq("status", "PENDING")
@@ -398,6 +404,16 @@ export async function applyQuestionAiReviews(
         continue;
       }
       result.reviewed++;
+      // Zorluk tahmini yalnız boş satıra yazılır (üreticinin ya da yöneticinin değeri ezilmez); karardan ÖNCE ki
+      // otomatik onay panele etiketli gitsin.
+      if (item.difficulty) {
+        const { error: difficultyError } = await admin
+          .from("crm_question_pool")
+          .update({ difficulty: item.difficulty })
+          .eq("id", item.id)
+          .is("difficulty", null);
+        if (difficultyError) throw difficultyError;
+      }
       // Otomatik RED yalnız dil modeli (LLM) sorularında; kodla üretilen (AIG) sorular rozet kalır, karar insanda.
       const action = autoAction(item, flags, questionAutoRejectEligible((data as { source: "AIG" | "LLM" }).source));
       if (action === "reject") {

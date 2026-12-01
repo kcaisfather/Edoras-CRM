@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { QuestionObjections } from "./QuestionObjections";
 import { AiReviewBadge, AiReviewFilterBar, AiReviewNote, type AiCounts, type AiFilterValue } from "@/features/ai-review";
 
+type Difficulty = "easy" | "medium" | "hard";
+const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: "Kolay", medium: "Orta", hard: "Zor" };
+
 type PoolQuestion = {
   id: string;
   source: "AIG" | "LLM";
@@ -27,6 +30,7 @@ type PoolQuestion = {
     };
   };
   createdAt: string;
+  difficulty: Difficulty | null;
   aiVerdict: "ONAY" | "RED" | "BELIRSIZ" | null;
   aiConfidence: number | null;
   aiReason: string | null;
@@ -63,6 +67,7 @@ export function QuestionPoolReview() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [aiFilter, setAiFilter] = useState<AiFilterValue>("ALL");
   const [counts, setCounts] = useState<AiCounts | null>(null);
+  const [picked, setPicked] = useState<Record<string, Difficulty>>({});
 
   const load = useCallback(async () => {
     const url = view === "approved" ? "/api/question-pool?status=approved" : aiFilter === "ALL" ? "/api/question-pool" : `/api/question-pool?ai=${aiFilter}`;
@@ -92,7 +97,7 @@ export function QuestionPoolReview() {
     const res = await fetch(`/api/question-pool/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify({ decision, difficulty: picked[id] }),
     });
     setBusyId(null);
     if (!res.ok) {
@@ -202,6 +207,9 @@ export function QuestionPoolReview() {
               {q.objectiveCode ? <span className="rounded bg-muted px-2 py-0.5">{q.objectiveCode}</span> : null}
               <span className="rounded bg-muted px-2 py-0.5">{q.model}</span>
               <span className="rounded bg-muted px-2 py-0.5">{q.runDate}</span>
+              {q.difficulty ? (
+                <span className="rounded bg-muted px-2 py-0.5 font-medium text-foreground">{DIFFICULTY_LABEL[q.difficulty]}</span>
+              ) : null}
               <AiReviewBadge verdict={q.aiVerdict} confidence={q.aiConfidence} auto={q.autoReviewed} />
               {view === "approved" ? (
                 <span className="rounded bg-muted px-2 py-0.5 font-medium">{q.inPanel ? "Öğrenciye açık" : "Aktarılamadı"}</span>
@@ -238,7 +246,24 @@ export function QuestionPoolReview() {
                 Onayı geri al
               </button>
             ) : (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  Zorluk
+                  <select
+                    value={picked[q.id] ?? q.difficulty ?? ""}
+                    onChange={(event) => setPicked((prev) => ({ ...prev, [q.id]: event.target.value as Difficulty }))}
+                    className="rounded-md border bg-background px-2 py-1.5 text-sm"
+                  >
+                    <option value="" disabled>
+                      Belirsiz
+                    </option>
+                    {Object.entries(DIFFICULTY_LABEL).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <button
                   type="button"
                   disabled={busyId === q.id}

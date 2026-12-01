@@ -11,6 +11,8 @@ export const aiReviewItemSchema = z.object({
   id: z.string().uuid(),
   verdict: z.enum(AI_VERDICTS),
   confidence: z.number().min(0).max(1),
+  // Yalnız sorularda: ön incelemenin zorluk tahmini (satır boşsa yazılır). Destelerde yok sayılır.
+  difficulty: z.enum(["easy", "medium", "hard"]).nullish(),
   reason: z
     .string()
     .trim()

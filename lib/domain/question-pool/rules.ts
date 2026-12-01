@@ -14,6 +14,10 @@ export const QUESTION_LETTERS = ["A", "B", "C", "D", "E"] as const;
 export const QUESTION_PROGRAMS = ["yks", "lgs"] as const;
 export type QuestionProgram = (typeof QUESTION_PROGRAMS)[number];
 
+/** Tahmini zorluk; boş = etiketsiz. Onayda panele aynen gider. */
+export const QUESTION_DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type QuestionDifficulty = (typeof QUESTION_DIFFICULTIES)[number];
+
 /** Onay ekranında "bu soru neye dayanıyor" bilgisi. Soru içeriği değildir: içerik özetine girmez. */
 export type QuestionMeta = {
   reference_question?: string | null; // dayandığı çıkmış soru

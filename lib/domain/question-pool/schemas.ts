@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { QUESTION_LETTERS, QUESTION_PROGRAMS, QUESTION_SOURCES } from "./rules";
+import { QUESTION_DIFFICULTIES, QUESTION_LETTERS, QUESTION_PROGRAMS, QUESTION_SOURCES } from "./rules";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -40,6 +40,7 @@ export const ingestItemSchema = z.object({
     .nullish()
     .transform((v) => (v ? v : null)),
   model: text(100),
+  difficulty: z.enum(QUESTION_DIFFICULTIES).nullish(),
   body: questionBodySchema,
 });
 
@@ -55,6 +56,8 @@ export const ingestBatchSchema = z.object({
 
 export const questionDecisionSchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
+  // Yalnız yönetici değiştirdiyse gelir; yoksa satırdaki tahmin kalır.
+  difficulty: z.enum(QUESTION_DIFFICULTIES).optional(),
   review_note: z
     .string()
     .trim()

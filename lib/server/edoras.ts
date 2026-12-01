@@ -720,6 +720,8 @@ export type EdorasMiniTestQuestion = {
   options: string[];
   answer_key: string;
   explanation: string | null;
+  /** Panel migration 446; tahmini, boş olabilir. */
+  difficulty: "easy" | "medium" | "hard" | null;
 };
 
 /** Onaylanan soru (yeniden onayda aynı satır güncellenir, tekrar açılır). */

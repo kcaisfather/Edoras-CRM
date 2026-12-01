@@ -69,6 +69,12 @@ import type {
 } from "@/lib/domain/individual/user-lookup";
 import { emailLookupFilter } from "@/lib/domain/individual/user-lookup";
 import type { UserGiftEventRow } from "@/lib/domain/individual/gifts";
+import {
+  SCHOOL_AI_COACH_MODULE_KEY,
+  schoolAiCoachBlock,
+  type SchoolAiCoachModuleRow,
+  type SchoolAiCoachMonthRow,
+} from "@/lib/domain/individual/school-ai-coach";
 import type { Compensator } from "./compensation";
 
 /**
@@ -85,7 +91,8 @@ import type { Compensator } from "./compensation";
  * `student_referrals` + `student_signup_sources`'u SALT okur, kurallar lib/domain/individual/) ve AI Koç web ödemeleri
  * (`individual_web_payments` + `students` ad SALT okuma; tek yazma 420 `individual_refund_web_payment` — "iade edildi")
  * ve Kullanıcı ara (G9: tek hesabın kartı, SALT okuma — "Mağazadan yeniden çek" / "Hesabı sil" buradan değil, panelin
- * bireysel sunucusundan gider: lib/server/individual-panel.ts).
+ * bireysel sunucusundan gider: lib/server/individual-panel.ts) ve "Kurum öder" AI Koç aylık raporu (448
+ * `school_ai_coach_months` + `ai_coach_school` modül durumu SALT okuma; anahtarı açma kapısı setEdorasPanelModule'de).
  */
 
 export interface EdorasInstitution {
@@ -375,6 +382,7 @@ export async function setEdorasPanelModule(
   if (moduleError) throw dbError(moduleError);
   if (!module) throw new HttpError(404, "NOT_FOUND");
   if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  if (key === SCHOOL_AI_COACH_MODULE_KEY && enabled) await assertSchoolAiCoachAllowed(db, institutionId);
 
   const { error } = await db
     .from("institution_panel_modules")
@@ -384,6 +392,24 @@ export async function setEdorasPanelModule(
     );
   if (error) throw dbError(error);
   return getEdorasPanelModules(institutionId);
+}
+
+/**
+ * "Kurum öder" AI Koç (448, DO7) yalnız YKS okulunda AÇILIR: LGS, bireysel ve özel öğretmen kurumunda 409
+ * AI_COACH_SCHOOL_NOT_YKS (panel bu kurumlarda hakkı zaten vermez; fatura sözü boşa verilmesin). Kapatmak serbest.
+ * `is_tutor` 412'den; anahtarın katalog satırı (448) varsa 412 de vardır.
+ */
+async function assertSchoolAiCoachAllowed(db: SupabaseClient, institutionId: string): Promise<void> {
+  const { data, error } = await db
+    .from("institutions")
+    .select("program, is_individual, is_tutor")
+    .eq("id", institutionId)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  if (!data) throw new HttpError(404, "NOT_FOUND");
+  const row = data as { program: string | null; is_individual: boolean | null; is_tutor: boolean | null };
+  const block = schoolAiCoachBlock({ program: row.program, isIndividual: row.is_individual, isTutor: row.is_tutor });
+  if (block) throw new HttpError(409, "AI_COACH_SCHOOL_NOT_YKS", undefined, `ai_coach_school:${block}`);
 }
 
 // ─── Mesajlaşma yetkileri (Kurum ayrıntısı → Mesajlaşma yetkileri; yalnız `messaging` modülü açıkken) ───
@@ -1568,4 +1594,42 @@ export async function revokeEdorasGift(userId: string, subscriptionId: string, n
   });
   if (error) throw dbError(error);
   return data;
+}
+
+// ─── "Kurum öder" AI Koç (Edoras 448, B2C görev 92) — SALT OKUMA ───
+//
+// ⚠️ 448 canlıya uygulanmadan `school_ai_coach_months` YOK → PGRST205 / 42P01 → dbError 503 CONFIG_MISSING → ekran
+// "henüz kurulmadı". Defter satırını yalnız panel yazar (tetikleyici + gece işi `school_ai_coach_record_month`); CRM yazmaz.
+// Okuma sırası: önce defter (tablo yoksa 503 oradan gelir), sonra ad + modül durumu.
+
+/** Ayın defter satırları (kurum, öğrenci). `month` = ayın ilk günü ("2026-11-01"). Sayfa sayfa (1000 satır sınırı). */
+export async function listEdorasSchoolAiCoachMonthRows(monthDate: string): Promise<SchoolAiCoachMonthRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<SchoolAiCoachMonthRow>((a, b) =>
+    db.from("school_ai_coach_months").select("institution_id, student_id").eq("month", monthDate).order("id").range(a, b)
+  );
+}
+
+/** Kurumların `ai_coach_school` satırları + katalog varsayılanı (satır yoksa geçerli olan). 200'erli parçalar. */
+export async function getEdorasSchoolAiCoachModuleStates(
+  institutionIds: string[]
+): Promise<{ defaultEnabled: boolean; rows: SchoolAiCoachModuleRow[] }> {
+  const db = getEdorasAdminClient();
+  const { data: catalog, error: catalogError } = await db
+    .from("panel_modules")
+    .select("default_enabled")
+    .eq("key", SCHOOL_AI_COACH_MODULE_KEY)
+    .maybeSingle();
+  if (catalogError) throw dbError(catalogError);
+  const rows: SchoolAiCoachModuleRow[] = [];
+  for (let i = 0; i < institutionIds.length; i += 200) {
+    const { data, error } = await db
+      .from("institution_panel_modules")
+      .select("institution_id, enabled")
+      .eq("module_key", SCHOOL_AI_COACH_MODULE_KEY)
+      .in("institution_id", institutionIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+    rows.push(...((data ?? []) as SchoolAiCoachModuleRow[]));
+  }
+  return { defaultEnabled: (catalog as { default_enabled: boolean | null } | null)?.default_enabled === true, rows };
 }

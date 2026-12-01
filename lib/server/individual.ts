@@ -14,6 +14,12 @@ import {
 } from "@/lib/domain/individual/channel-report";
 import type { CampaignCodeCreateInput } from "@/lib/domain/individual/schemas";
 import {
+  buildSchoolAiCoachReport,
+  schoolAiCoachInstitutionIds,
+  schoolAiCoachMonthDate,
+  type SchoolAiCoachReport,
+} from "@/lib/domain/individual/school-ai-coach";
+import {
   STORE_PAGE_SIZE,
   buildStoreSubscriptions,
   storeGroupCounts,
@@ -41,12 +47,14 @@ import {
   getEdorasCampaignCode,
   getEdorasCampaignCodesByIds,
   getEdorasInstitutionNames,
+  getEdorasSchoolAiCoachModuleStates,
   getEdorasStudentNamesByUserIds,
   insertEdorasCampaignCode,
   listEdorasCampaignCodes,
   listEdorasCampaignReferralCodeIds,
   listEdorasPaidWebPaymentChains,
   listEdorasReferralsBetween,
+  listEdorasSchoolAiCoachMonthRows,
   listEdorasSignupSourcesBetween,
   listEdorasStoreSubscriptionsPage,
   listEdorasWebPaymentsPaidBetween,
@@ -231,4 +239,19 @@ export async function listStoreSubscriptions(query: StoreSubscriptionQuery): Pro
     counts: storeGroupCounts(groupCounts),
     pageSize: STORE_PAGE_SIZE,
   };
+}
+
+// --- "Kurum öder" AI Koç (panel migration 448; B2C görev 92, DO3/DO5 — SALT OKUMA, fatura ELLE) ---
+
+/**
+ * Seçili İstanbul ayının kurum başı sayımı: o ay en az bir gün hakkı açık olan öğrenci ayın tamamı sayılır, faturalanan
+ * en az 50, tutar × 200 TL. Sorgu sayısı satırdan bağımsız: defter (sayfa sayfa) + kurum adları ve modül durumu (200'erli,
+ * paralel). Önce defter: 448 yoksa 503 CONFIG_MISSING oradan gelir.
+ */
+export async function getSchoolAiCoachReport(month: string): Promise<SchoolAiCoachReport> {
+  const rows = await listEdorasSchoolAiCoachMonthRows(schoolAiCoachMonthDate(month));
+  const ids = schoolAiCoachInstitutionIds(rows);
+  if (ids.length === 0) return buildSchoolAiCoachReport(month, [], new Map(), [], false);
+  const [names, modules] = await Promise.all([getEdorasInstitutionNames(ids), getEdorasSchoolAiCoachModuleStates(ids)]);
+  return buildSchoolAiCoachReport(month, rows, names, modules.rows, modules.defaultEnabled);
 }

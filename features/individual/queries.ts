@@ -19,6 +19,7 @@ export const individualKeys = {
   users: () => [...individualKeys.all, "users"] as const,
   schoolReports: () => [...individualKeys.all, "school-reports"] as const,
   aiCost: (month: string) => [...individualKeys.all, "ai-cost", month] as const,
+  schoolAiCoach: (month: string) => [...individualKeys.all, "school-ai-coach", month] as const,
   userLookup: (target: UserLookupTarget) => [...individualKeys.users(), target.kind, target.value] as const,
 };
 
@@ -123,6 +124,19 @@ export function useAiCost(month: string) {
   return useQuery({
     queryKey: individualKeys.aiCost(month),
     queryFn: ({ signal }) => individualApi.aiCost(month, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+/** "Kurum öder" AI Koç (görev 92): seçili ayın kurum başı sayımı. 448 yoksa 503 — tekrar denemek anlamsız. */
+export function useSchoolAiCoach(month: string) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.schoolAiCoach(month),
+    queryFn: ({ signal }) => individualApi.schoolAiCoach(month, signal),
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,

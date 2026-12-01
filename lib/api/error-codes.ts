@@ -96,6 +96,8 @@ export const API_ERROR_CODES = [
   "INDIVIDUAL_PANEL_ERROR",
   "INDIVIDUAL_ACTIVE_SUBSCRIPTION",
   "INDIVIDUAL_NOT_DELETABLE",
+  // "Kurum öder" AI Koç (Edoras 448, DO7): `ai_coach_school` modülü yalnız YKS okulunda açılır (lib/server/edoras.ts).
+  "AI_COACH_SCHOOL_NOT_YKS",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

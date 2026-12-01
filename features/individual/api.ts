@@ -11,6 +11,7 @@ import type {
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import type { AiCostReport } from "@/lib/domain/individual/ai-cost";
+import type { SchoolAiCoachReport } from "@/lib/domain/individual/school-ai-coach";
 import type { SchoolMergeInput, SchoolReportList } from "@/lib/domain/individual/school-reports";
 import type { UserLookupResult } from "@/lib/domain/individual/user-lookup";
 import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
@@ -35,6 +36,7 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   POST /api/individual/school-reports/merge       → { done: true } (okul adı birleştir / geri al)
  *   POST /api/individual/school-reports/pdf         → PDF (Blob)
  *   GET  /api/individual/ai-cost?month=YYYY-MM      → AiCostReport (kişi başı yapay zekâ maliyeti, görev 96)
+ *   GET  /api/individual/school-ai-coach?month=YYYY-MM → SchoolAiCoachReport ("Kurum öder" AI Koç, görev 92, 448)
  */
 export const individualApi = {
   campaignCodes: (signal?: AbortSignal) => apiRequest<CampaignCode[]>("/api/individual/campaign-codes", { signal }),
@@ -94,6 +96,8 @@ export const individualApi = {
   },
   aiCost: (month: string, signal?: AbortSignal) =>
     apiRequest<AiCostReport>(`/api/individual/ai-cost?month=${encodeURIComponent(month)}`, { signal }),
+  schoolAiCoach: (month: string, signal?: AbortSignal) =>
+    apiRequest<SchoolAiCoachReport>(`/api/individual/school-ai-coach?month=${encodeURIComponent(month)}`, { signal }),
   schoolReports: (signal?: AbortSignal) => apiRequest<SchoolReportList>("/api/individual/school-reports", { signal }),
   mergeSchools: (input: SchoolMergeInput) =>
     apiRequest<{ done: true }>("/api/individual/school-reports/merge", { method: "POST", body: input }),

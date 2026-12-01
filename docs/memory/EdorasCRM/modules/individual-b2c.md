@@ -1,4 +1,4 @@
-# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri + Mağaza abonelikleri + Kullanıcı ara
+# Bireysel (B2C) — Kampanya kodları + Kanal raporu + Web ödemeleri + Mağaza abonelikleri + Kullanıcı ara + Kurum öder AI Koç
 
 B2C görev 93'ün CRM tarafı (19.11 grill KA4 / KA8 / KA12). Menüde **Bireysel** grubu, yalnız ADMIN. Panel tarafı: YKS
 deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, migration `418_class_join_codes_and_referrals.sql`.
@@ -183,9 +183,38 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
   sonu, iş `lib/server/individual-users.ts`, pencereler `features/individual/components/IndividualGiftDialogs.tsx`.
 - 440 canlıya ÇIKMAZ (B2C); 440 yokken bölüm gizli, yazma 503 "henüz kurulmadı".
 
+## Kurum öder AI Koç (`/individual/school-ai-coach`)
+
+B2C görev 92 "Kurum öder" (grill DO1–DO8, 01.12). Panel tarafı: YKS `supabase/migrations/448_school_paid_ai_coach.sql`
+(panel modülü `ai_coach_school`, varsayılan KAPALI; açıkken okulun bütün öğrencileri — aday değil, pasif değil — AI Koç'u
+ücretsiz kullanır). **SALT OKUNUR rapor; fatura ELLE kesilir.**
+
+> ⚠️ **2026-12-01: kodlandı, commit'siz** (dal `b2c-dershane-oder`). **448 hiçbir canlı veritabanına UYGULANMADI** →
+> `school_ai_coach_months` yok → PGRST205 / 42P01 → 503 CONFIG_MISSING → ekranda "Henüz kurulmadı … 448" kutusu.
+
+- **Ay:** `?month=YYYY-MM` (İstanbul ayı, varsayılan bu ay; Maliyet'in `MonthPicker`'ı, `resolveWebPaymentMonth`).
+  Defterdeki `month` = ayın ilk günü (`schoolAiCoachMonthDate`).
+- **Satır** = o ay defterde en az bir satırı olan kurum: kurum adı, **sayılan öğrenci** (o ay en az bir gün hakkı açık
+  olan öğrenci ayın tamamı; öğrencisi silinmiş `student_id` null satır da ayrı sayılır), **faturalanacak öğrenci** (DO5:
+  sayılan 0 ise 0, değilse en az 50 — "(en az)" notu), **tutar** = faturalanan × 200 TL (20 000 kuruş), **modül şu an**
+  (`institution_panel_modules` satırı; satır yoksa / NULL ise katalog `default_enabled`). Ada göre sıralı, altta Toplam.
+- Defteri yalnız panel yazar (anahtar açılınca tetikleyici + gece 00:10 işi); kapanan kurumun geçmiş ayı raporda kalır.
+- **Excel:** istemcide `downloadCsv` (";" + BOM, Maliyet / Büyüme listeleriyle aynı); ekrandaki tablo + Toplam satırı.
+- **Sorgu sayısı satırdan bağımsız:** defter (`institution_id, student_id`, `fetchAll` 1000'erli sayfa) → kurum adları +
+  modül durumu (200'erli, paralel). `month` için indeks yok (unique index `(institution_id, month, student_id)`); tablo küçük.
+- **Anahtar kapısı (DO7):** Kurum ayrıntısı → Panel modülleri kartında `ai_coach_school` AÇILIRKEN `setEdorasPanelModule`
+  → `assertSchoolAiCoachAllowed` kurumun `program`, `is_individual`, `is_tutor`'unu okur; YKS değilse / bireysel / özel
+  öğretmen kurumuysa 409 `AI_COACH_SCHOOL_NOT_YKS` ("AI Koç yalnız YKS kurumunda açılır…"). Kapatmak serbest. Modül
+  aç/kapa zaten yalnız ADMIN (`PATCH /api/institutions/{id}/modules`, DO2). Kural saf `schoolAiCoachBlock` ↔ 448'in
+  `school_ai_coach_institution` koşulu.
+- Dosyalar: kurallar `lib/domain/individual/school-ai-coach.ts` (+ test), okuma `lib/server/edoras.ts` sonu
+  (`listEdorasSchoolAiCoachMonthRows`, `getEdorasSchoolAiCoachModuleStates`), akış `lib/server/individual.ts`
+  `getSchoolAiCoachReport`, uç `GET /api/individual/school-ai-coach?month`, ekran `SchoolAiCoachPage`, metinler
+  `individual.schoolAiCoach.*`.
+
 ## Dosyalar
 
-`lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,user-lookup,panel-actions,schemas,types}.ts`
+`lib/domain/individual/{campaign-codes,channel-report,web-payments,store-subscriptions,user-lookup,panel-actions,school-ai-coach,schemas,types}.ts`
 · `lib/server/individual.ts` + `lib/server/individual-users.ts` + `lib/server/individual-panel.ts` (+ Edoras erişimi
 `lib/server/edoras.ts` sonunda) · `app/api/individual/**` · `features/individual/` · `app/individual/**` · metinler
 `messages/features/individual.tr.json` (`individual.*`).

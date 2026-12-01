@@ -477,5 +477,29 @@
         "not_active": "Geri alma denendi (süre zaten bitmişti)"
       }
     }
+  },
+  "schoolAiCoach": {
+    "title": "Kurum öder AI Koç",
+    "description": "AI Koç'u kurumun ödediği okullar. Seçilen ayın faturası buradaki sayılarla elle kesilir.",
+    "rule": "Ayda en az bir gün AI Koç'u açık olan öğrenci o ayın tamamı için sayılır. Faturalanacak öğrenci, sayılan öğrenci sayısıdır; en az {min} öğrenci faturalanır. Öğrenci başı aylık {price}. Aday ve pasif öğrenciler sayılmaz.",
+    "export": "Excel'e aktar",
+    "exported": "Dosya indirildi.",
+    "totalAmount": "Ayın tutarı",
+    "totalBilled": "Faturalanacak öğrenci",
+    "totalCounted": "Sayılan öğrenci",
+    "totalInstitutions": "Kurum",
+    "colInstitution": "Kurum",
+    "colCounted": "Sayılan öğrenci",
+    "colBilled": "Faturalanacak öğrenci",
+    "colAmount": "Tutar",
+    "colModule": "Modül şu an",
+    "minApplied": "(en az)",
+    "moduleOn": "Açık",
+    "moduleOff": "Kapalı",
+    "totalRow": "Toplam",
+    "noName": "Adsız kurum",
+    "empty": "Bu ayda AI Koç'u kurumun ödediği öğrenci yok.",
+    "notInstalledTitle": "Henüz kurulmadı",
+    "notInstalled": "Kurum öder AI Koç sayımı panelde henüz kurulmadı (panel veritabanı güncellemesi 448 uygulanmadı)."
   }
 }

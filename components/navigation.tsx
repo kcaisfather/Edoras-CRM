@@ -28,6 +28,7 @@ import {
   School,
   Cpu,
   UserSearch,
+  GraduationCap,
   Workflow,
 } from "lucide-react";
 import { useCurrentUser, usePermissions } from "@/features/auth";
@@ -60,6 +61,7 @@ export type NavTranslationKey =
   | "individualUsers"
   | "individualSchoolReports"
   | "individualAiCost"
+  | "individualSchoolAiCoach"
   | "managementTasks"
   | "managementNetwork"
   | "managementMeetings";
@@ -157,6 +159,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/individual/school-reports", icon: School, translationKey: "individualSchoolReports", adminOnly: true },
       // Yapay zekâ maliyeti (görev 96): kişi başı aylık maliyet, kişi adı taşır → yalnız ADMIN.
       { href: "/individual/ai-cost", icon: Cpu, translationKey: "individualAiCost", adminOnly: true },
+      // "Kurum öder" AI Koç (görev 92, Edoras 448): kurum başı aylık sayım + fatura tutarı → yalnız ADMIN.
+      { href: "/individual/school-ai-coach", icon: GraduationCap, translationKey: "individualSchoolAiCoach", adminOnly: true },
     ],
   },
   {

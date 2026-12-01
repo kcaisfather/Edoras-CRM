@@ -41,6 +41,8 @@ Repo: `Desktop/Edoras-CRM` → GitHub `kcaisfather/Edoras-CRM` (`main`).
    **Bireysel → Kullanıcı ara** (yalnız ADMIN, G9: tek hesabın kartı telefon / e-posta TAM eşleşmeyle, SALT okuma; iki
    düğme — "Mağazadan yeniden çek", "Hesabı sil" — Edoras DB'ye değil panelin BİREYSEL sunucusuna HTTP ile gider:
    `lib/server/individual-panel.ts`, env `EDORAS_INDIVIDUAL_URL` + `EDORAS_CRM_INTERNAL_SECRET`; CRM'de mağaza anahtarı yok).
+   **Bireysel → Kurum öder AI Koç** (yalnız ADMIN, Edoras 448: `school_ai_coach_months` + `ai_coach_school` modül durumu
+   SALT okuma; panel modülü kapısı `ai_coach_school`'u yalnız YKS okulunda açar).
    **Edoras şeması değiştirilmez**; şema gerçeği edoras-admin'dedir (`docs/memory/YKS/data-model.md`).
    **Üçüncü kaynak KCA Panel (Turso, kca-panel.vercel.app — Yönetim menüsü):** yalnız `lib/server/kca.ts` + `kca-store.ts`;
    yalnız Edoras etiketli kayıtlar (kök "Edoras" ana projesi + alt projeleri), KCA Panel yetkisiyle (personel KCA hesabını

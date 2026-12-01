@@ -103,7 +103,8 @@
         "INDIVIDUAL_SERVER_UNREACHABLE": "Bireysel sunucuya ulaşılamadı.",
         "INDIVIDUAL_PANEL_ERROR": "Bireysel sunucu işlemi tamamlayamadı.",
         "INDIVIDUAL_ACTIVE_SUBSCRIPTION": "Hesapta etkin bir AI Koç hakkı var.",
-        "INDIVIDUAL_NOT_DELETABLE": "Bu hesap CRM'den silinemez."
+        "INDIVIDUAL_NOT_DELETABLE": "Bu hesap CRM'den silinemez.",
+        "AI_COACH_SCHOOL_NOT_YKS": "AI Koç yalnız YKS kurumunda açılır. LGS, bireysel ve özel öğretmen kurumunda açılamaz."
       }
     },
     "cancel": "İptal",
@@ -268,7 +269,9 @@
     "individualSchoolReports": "Okul raporları",
     "individualSchoolReportsDescription": "Türkiye geneli denemeye katılan her okul ve dershane için PDF rapor",
     "individualAiCost": "Yapay zekâ maliyeti",
-    "individualAiCostDescription": "Bireysel hesapların aylık Soru Çözücü maliyeti: kişi, fotoğraf ve mesaj başına"
+    "individualAiCostDescription": "Bireysel hesapların aylık Soru Çözücü maliyeti: kişi, fotoğraf ve mesaj başına",
+    "individualSchoolAiCoach": "Kurum öder AI Koç",
+    "individualSchoolAiCoachDescription": "AI Koç'u kurumun ödediği okullar: ay ay sayılan ve faturalanacak öğrenci, tutar ve Excel dosyası"
   },
   "shell": {
     "infoTip": {

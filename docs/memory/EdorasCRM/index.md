@@ -45,7 +45,8 @@ Supabase'e taşındı. Bu klasör ajanlar ve ekip için **modüler hafızadır**
   kim getirdi) + Web ödemeleri (AI Koç, muhasebe Excel'i, "İade edildi" işareti, mağazaya devredilen ödemede önerilen iade)
   + aynı sayfada salt okunur "Mağaza abonelikleri" sekmesi (2026-11-20) + **Kullanıcı ara** (G9, 2026-11-20: tek hesabın
   kartı; "Mağazadan yeniden çek" / "Hesabı sil" panelin bireysel sunucusuna HTTP — env `EDORAS_INDIVIDUAL_URL` +
-  `EDORAS_CRM_INTERNAL_SECRET`); yalnız ADMIN; ⚠️ panel migration 418 / 420 / 421 uygulanmadan ekranlar canlıda açılmaz
+  `EDORAS_CRM_INTERNAL_SECRET`) + **Kurum öder AI Koç** (görev 92, 2026-12-01: kurum başı aylık sayım + fatura tutarı,
+  salt okuma; `ai_coach_school` yalnız YKS okulunda açılır — Edoras 448 UYGULANMADI); yalnız ADMIN; ⚠️ panel migration 418 / 420 / 421 uygulanmadan ekranlar canlıda açılmaz
   (Kullanıcı ara açılır, eksik alanları gizler) → [modules/individual-b2c.md](modules/individual-b2c.md)
 - **Yönetim (KCA Panel ortak verisi, 2026-10-14):** Yönetim Görevleri, Network, Toplantı Notları — KCA Panel'in Turso
   veritabanı, yalnız Edoras etiketli → [modules/management-kca.md](modules/management-kca.md)

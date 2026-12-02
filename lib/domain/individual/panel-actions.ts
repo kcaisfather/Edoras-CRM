@@ -6,7 +6,8 @@
  * Sözleşme (panel `utils/supabase/individual-crm-support.ts` + `lib/individual-crm-support.ts`):
  *   POST {URL}/api/public/crm-individual/store-resync   { subscriptionId }
  *     200 { result: "applied", status, periodEnd, outcome } | { result: "not_found" } | { result: "unknown_product" }
- *     400 / 403 (sır) / 404 / 502 (mağaza) / 503 { code: "not_configured" } — hepsi { error }.
+ *     400 / 403 (sır) / 404 / 502 (mağaza) / 503 { code: "not_configured" } (sır) / 503 { code: "store_not_configured" }
+ *     (mağaza anahtarı ya da 421 yok) — hepsi { error }.
  *   POST {URL}/api/public/crm-individual/delete-account { userId, acknowledgeSubscription }
  *     200 { deleted: true }
  *     409 { code: "active_subscription" | "institution_record" | "staff_account" } · 404 { code: "not_individual" }
@@ -14,6 +15,8 @@
  *
  * Eşleme: 403 ve 503 `not_configured` → CONFIG_MISSING (sır sızmaz; ekran "Bireysel sunucu henüz kurulmadı."); ağ hatası,
  * zaman aşımı ve metinsiz 5xx → INDIVIDUAL_SERVER_UNREACHABLE; panelin Türkçe `error` metni `fields.message` ile geçer.
+ * Yeniden çekmede 503 `store_not_configured` → 503 INDIVIDUAL_PANEL_ERROR + "App Store / Google Play bağlantısı kurulmadı"
+ * (bireysel sunucu çalışıyor, eksik olan mağaza bağlantısı — "Bireysel sunucu kurulmadı" demek yanıltırdı).
  */
 import type { ApiErrorCode } from "@/lib/api/error-codes";
 import { STORE_STATUSES, type StoreStatus } from "./store-subscriptions";
@@ -33,6 +36,8 @@ export const DELETE_ACCOUNT_TIMEOUT_MS = 90_000;
 export const DELETE_TIMEOUT_MESSAGE =
   "Bireysel sunucu zamanında yanıt vermedi; silme yine de tamamlanmış olabilir. Kullanıcıyı yeniden arayıp kontrol " +
   "edin, hesap duruyorsa silmeyi yeniden deneyin.";
+/** Panel `store_not_configured` metin göndermezse gösterilen metin. */
+export const STORE_NOT_CONFIGURED_MESSAGE = "Bu sunucuda App Store / Google Play bağlantısı henüz kurulmadı.";
 /** Panelden geçirilen hata metninin üst sınırı. */
 const MAX_PANEL_MESSAGE = 500;
 
@@ -118,6 +123,10 @@ export function interpretStoreResyncResponse(status: number, body: unknown): Pan
   if (status === 200) {
     const value = parseStoreResyncBody(body);
     return value ? { ok: true, value } : { ok: false, error: UNEXPECTED("resync") };
+  }
+  if (status === 503 && panelErrorCode(body) === "store_not_configured") {
+    const message = panelErrorText(body) ?? STORE_NOT_CONFIGURED_MESSAGE;
+    return { ok: false, error: { status: 503, code: "INDIVIDUAL_PANEL_ERROR", message, reason: "panel:503:store_not_configured" } };
   }
   return { ok: false, error: commonError(status, body) };
 }

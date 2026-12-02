@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   interpretDeleteAccountResponse,
   interpretStoreResyncResponse,
+  STORE_NOT_CONFIGURED_MESSAGE,
   normalizeIndividualUrl,
   panelErrorText,
   parseStoreResyncBody,
@@ -59,6 +60,13 @@ describe("Mağazadan yeniden çek — yanıt", () => {
       expect(out.ok).toBe(false);
       if (!out.ok) expect(out.error).toMatchObject({ status, code: "INDIVIDUAL_PANEL_ERROR", message: text });
     }
+  });
+  it("503 store_not_configured → mağaza bağlantısı metni (sunucu kurulmadı DEĞİL)", () => {
+    const text = "Bu sunucuda App Store / Google Play bağlantısı henüz kurulmadı.";
+    const out = interpretStoreResyncResponse(503, { error: text, code: "store_not_configured" });
+    expect(!out.ok && out.error).toMatchObject({ status: 503, code: "INDIVIDUAL_PANEL_ERROR", message: text });
+    const bare = interpretStoreResyncResponse(503, { code: "store_not_configured" });
+    expect(!bare.ok && bare.error).toMatchObject({ status: 503, code: "INDIVIDUAL_PANEL_ERROR", message: STORE_NOT_CONFIGURED_MESSAGE });
   });
   it("metinsiz 5xx (vekil sunucu sayfası) → ulaşılamadı; tanımsız durum → 502", () => {
     const proxy = interpretStoreResyncResponse(502, null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAiCostUsd, parseAiCostReport } from "./ai-cost";
+import { aiCoachItems, aiCoachTotalUsd, formatAiCostUsd, parseAiCostReport } from "./ai-cost";
 
 const amounts = {
   photos: 2,
@@ -37,6 +37,41 @@ describe("yapay zekâ maliyeti (görev 96)", () => {
     expect(parseAiCostReport(body)?.people[0].coachMessages).toBe(0);
     expect(parseAiCostReport(body)?.totals.coachCostUsd).toBe(0);
     expect(parseAiCostReport({ ...body, totals: { ...body.totals, coachCostUsd: -1 } })).toBeNull();
+  });
+
+  it("AI Koç v2 (463): dört kalem, okul işareti ve okul payı; eski panelde 0 / false", () => {
+    const coach = {
+      coachMessages: 1,
+      coachCostUsd: 0.0011,
+      coachPlanBuilds: 1,
+      coachPlanBuildCostUsd: 0.0045,
+      coachChatMessages: 3,
+      coachChatCostUsd: 0.0012,
+      coachWeeklyReviews: 1,
+      coachWeeklyCostUsd: 0.0008,
+    };
+    const report = parseAiCostReport({
+      ...body,
+      totals: { ...body.totals, ...coach, schoolCoachPeople: 1, schoolCoachCostUsd: 0.0076 },
+      people: [{ ...body.people[0], ...coach, schoolCoach: true }],
+    });
+    expect(report).not.toBeNull();
+    const person = report!.people[0];
+    expect(aiCoachItems(person).map((item) => [item.key, item.count])).toEqual([
+      ["build", 1],
+      ["message", 1],
+      ["chat", 3],
+      ["weekly", 1],
+    ]);
+    expect(aiCoachTotalUsd(person)).toBe(0.0076);
+    expect(person.schoolCoach).toBe(true);
+    expect(report!.totals.schoolCoachCostUsd).toBe(0.0076);
+
+    const old = parseAiCostReport(body);
+    expect(old?.people[0].schoolCoach).toBe(false);
+    expect(old?.totals.schoolCoachPeople).toBe(0);
+    expect(aiCoachTotalUsd(old!.totals)).toBe(0);
+    expect(parseAiCostReport({ ...body, totals: { ...body.totals, coachChatCostUsd: -1 } })).toBeNull();
   });
 
   it("sözleşme dışı yanıt reddedilir", () => {

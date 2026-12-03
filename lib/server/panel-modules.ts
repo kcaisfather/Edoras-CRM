@@ -59,7 +59,7 @@ export async function setSchoolAiCoachSeatLimit(
     entityType: "institution",
     entityId: institutionId,
     entityLabel: institution?.name ?? null,
-    details: { before: before?.limit ?? null, after: input.limit },
+    details: { from: before?.limit ?? null, to: input.limit },
   });
   return seats;
 }

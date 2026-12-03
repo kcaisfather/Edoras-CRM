@@ -293,6 +293,8 @@
       "status": "Durum",
       "from": "Önceki",
       "to": "Yeni",
+      "before": "Önceki",
+      "after": "Yeni",
       "setting": "Ayar",
       "membership": "Edoras üyeliği",
       "role": "Rol",

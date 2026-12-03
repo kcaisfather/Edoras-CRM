@@ -719,7 +719,19 @@
         "enabledToast": "{name} bu kurumda açıldı.",
         "disabledToast": "{name} bu kurumda kapatıldı.",
         "note": "Değişiklik Edoras panelinde ve mobilde bir sonraki sayfa yenilemesinde görünür. Kapatmak veri silmez: kayıtlar durur, yalnız menü, sayfalar ve mobil ekran gizlenir.",
-        "adminOnly": "Modülleri yalnız yöneticiler açıp kapatabilir."
+        "adminOnly": "Modülleri yalnız yöneticiler açıp kapatabilir.",
+        "seats": {
+          "usage": "AI Koç koltukları: {used}/{limit} dolu",
+          "label": "Koltuk sayısı",
+          "save": "Kaydet",
+          "saving": "Kaydediliyor…",
+          "savedToast": "Koltuk sayısı {limit} oldu.",
+          "note": "Sözleşmedeki koltuk sayısı. Hangi öğrencilerin alacağını kurum yöneticisi panelde Öğrenciler → Koltukları yönet'ten seçer.",
+          "offNote": "Anahtar kapalı: koltuklar duruyor ama kimse AI Koç kullanmıyor. Açınca aynı öğrenciler devam eder.",
+          "overNote": "Dolu koltuk yeni sayının üstünde: verilmiş koltuklar kalır, kurum yeni koltuk veremez.",
+          "missing": "Koltuk bilgisi yok (Edoras 465 uygulanmamış).",
+          "loadError": "Koltuk bilgisi okunamadı."
+        }
       },
       "messaging": {
         "title": "Mesajlaşma yetkileri",

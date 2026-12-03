@@ -74,6 +74,7 @@ import {
   schoolAiCoachBlock,
   type SchoolAiCoachModuleRow,
   type SchoolAiCoachMonthRow,
+  type SchoolAiCoachSeats,
 } from "@/lib/domain/individual/school-ai-coach";
 import type { Compensator } from "./compensation";
 
@@ -92,7 +93,9 @@ import type { Compensator } from "./compensation";
  * (`individual_web_payments` + `students` ad SALT okuma; tek yazma 420 `individual_refund_web_payment` — "iade edildi")
  * ve Kullanıcı ara (G9: tek hesabın kartı, SALT okuma — "Mağazadan yeniden çek" / "Hesabı sil" buradan değil, panelin
  * bireysel sunucusundan gider: lib/server/individual-panel.ts) ve "Kurum öder" AI Koç aylık raporu (448
- * `school_ai_coach_months` + `ai_coach_school` modül durumu SALT okuma; anahtarı açma kapısı setEdorasPanelModule'de).
+ * `school_ai_coach_months` + `ai_coach_school` modül durumu SALT okuma; anahtarı açma kapısı setEdorasPanelModule'de)
+ * ve koltuk sayısı (465 `school_ai_coach_plans` upsert; dolu koltuk `school_ai_coach_seat_summary` SALT okuma — koltuğu
+ * hangi öğrencinin alacağını kurum yöneticisi panelde seçer, CRM yazmaz).
  */
 
 export interface EdorasInstitution {
@@ -410,6 +413,45 @@ async function assertSchoolAiCoachAllowed(db: SupabaseClient, institutionId: str
   const row = data as { program: string | null; is_individual: boolean | null; is_tutor: boolean | null };
   const block = schoolAiCoachBlock({ program: row.program, isIndividual: row.is_individual, isTutor: row.is_tutor });
   if (block) throw new HttpError(409, "AI_COACH_SCHOOL_NOT_YKS", undefined, `ai_coach_school:${block}`);
+}
+
+/**
+ * "Kurum öder" AI Koç koltukları (465): CRM'in yazdığı sayı + dolu koltuk. 465 uygulanmamışsa null (kart "koltuk
+ * bilgisi yok" der). Kurum Edoras'ta yoksa 404.
+ */
+export async function getEdorasSchoolAiCoachSeats(institutionId: string): Promise<SchoolAiCoachSeats | null> {
+  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  const { data, error } = await getEdorasAdminClient().rpc("school_ai_coach_seat_summary", {
+    p_institution_id: institutionId,
+  });
+  if (error) {
+    if (error.code === "42883" || error.code === "PGRST202") return null;
+    throw dbError(error);
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { seat_limit?: number; used?: number } | undefined;
+  return { limit: Number(row?.seat_limit ?? 0), used: Number(row?.used ?? 0) };
+}
+
+/**
+ * Koltuk sayısını yazar (KO1; sözleşmeyle). Doluluğun altına inmek serbest: verilmiş koltuklar kalır, yalnız yeni
+ * koltuk engellenir (KO5). LGS / bireysel / özel öğretmen kurumunda 409 (anahtarla aynı kapı). Dönüş: güncel durum.
+ */
+export async function setEdorasSchoolAiCoachSeatLimit(
+  institutionId: string,
+  limit: number,
+  updatedBy: string
+): Promise<SchoolAiCoachSeats | null> {
+  const db = getEdorasAdminClient();
+  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  await assertSchoolAiCoachAllowed(db, institutionId);
+  const { error } = await db
+    .from("school_ai_coach_plans")
+    .upsert(
+      { institution_id: institutionId, seat_limit: limit, updated_by: updatedBy, updated_at: new Date().toISOString() },
+      { onConflict: "institution_id" }
+    );
+  if (error) throw dbError(error);
+  return getEdorasSchoolAiCoachSeats(institutionId);
 }
 
 // ─── Mesajlaşma yetkileri (Kurum ayrıntısı → Mesajlaşma yetkileri; yalnız `messaging` modülü açıkken) ───

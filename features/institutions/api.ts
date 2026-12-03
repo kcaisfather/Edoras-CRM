@@ -12,6 +12,7 @@ import type {
   RenewInput,
 } from "@/lib/domain/institutions/schemas";
 import type { PanelModuleState, PanelModuleToggleInput } from "@/lib/domain/institutions/panel-modules";
+import type { SchoolAiCoachSeatLimitInput, SchoolAiCoachSeats } from "@/lib/domain/individual/school-ai-coach";
 import type {
   MessagingPermissions,
   MessagingSettingToggleInput,
@@ -45,6 +46,10 @@ export const institutionsApi = {
   panelModules: (id: string, signal?: AbortSignal) => apiRequest<PanelModuleState[]>(`${base(id)}/modules`, { signal }),
   setPanelModule: (id: string, input: PanelModuleToggleInput) =>
     apiRequest<PanelModuleState[]>(`${base(id)}/modules`, { method: "PATCH", body: input }),
+  schoolAiCoachSeats: (id: string, signal?: AbortSignal) =>
+    apiRequest<SchoolAiCoachSeats | null>(`${base(id)}/ai-coach-seats`, { signal }),
+  setSchoolAiCoachSeatLimit: (id: string, input: SchoolAiCoachSeatLimitInput) =>
+    apiRequest<SchoolAiCoachSeats | null>(`${base(id)}/ai-coach-seats`, { method: "PUT", body: input }),
   messaging: (id: string, signal?: AbortSignal) => apiRequest<MessagingPermissions>(`${base(id)}/messaging`, { signal }),
   setMessagingSetting: (id: string, input: MessagingSettingToggleInput) =>
     apiRequest<MessagingPermissions>(`${base(id)}/messaging`, { method: "PATCH", body: input }),

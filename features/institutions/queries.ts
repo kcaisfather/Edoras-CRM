@@ -12,6 +12,7 @@ export const institutionKeys = {
   detail: (id: string) => [...institutionKeys.all, "detail", id] as const,
   licensePricing: () => [...institutionKeys.all, "license-pricing"] as const,
   panelModules: (id: string) => [...institutionKeys.all, "panel-modules", id] as const,
+  schoolAiCoachSeats: (id: string) => [...institutionKeys.all, "ai-coach-seats", id] as const,
   messaging: (id: string) => [...institutionKeys.all, "messaging", id] as const,
 };
 
@@ -35,6 +36,15 @@ export function useInstitutionPanelModules(id: string, enabled = true) {
   return useQuery({
     queryKey: institutionKeys.panelModules(id),
     queryFn: ({ signal }) => institutionsApi.panelModules(id, signal),
+    enabled: !!id && enabled,
+  });
+}
+
+/** "Kurum öder" AI Koç koltukları (Edoras 465) — modül kartında, anahtar satırının altında. */
+export function useSchoolAiCoachSeats(id: string, enabled = true) {
+  return useQuery({
+    queryKey: institutionKeys.schoolAiCoachSeats(id),
+    queryFn: ({ signal }) => institutionsApi.schoolAiCoachSeats(id, signal),
     enabled: !!id && enabled,
   });
 }

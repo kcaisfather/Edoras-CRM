@@ -13,18 +13,18 @@ import {
 } from "./school-ai-coach";
 
 describe("Kurum öder AI Koç — fatura kuralı (DO3/DO5)", () => {
-  it("sayılan yoksa 0, varsa en az 50", () => {
+  it("sayılan yoksa 0, varsa en az 20", () => {
     expect(schoolAiCoachBilledStudents(0)).toBe(0);
     expect(schoolAiCoachBilledStudents(-3)).toBe(0);
-    expect(schoolAiCoachBilledStudents(1)).toBe(50);
-    expect(schoolAiCoachBilledStudents(50)).toBe(50);
-    expect(schoolAiCoachBilledStudents(51)).toBe(51);
+    expect(schoolAiCoachBilledStudents(1)).toBe(20);
+    expect(schoolAiCoachBilledStudents(20)).toBe(20);
+    expect(schoolAiCoachBilledStudents(21)).toBe(21);
     expect(schoolAiCoachBilledStudents(320)).toBe(320);
   });
 
   it("tutar = faturalanan × 200 TL (kuruş)", () => {
     expect(schoolAiCoachAmountKurus(0)).toBe(0);
-    expect(schoolAiCoachAmountKurus(12)).toBe(1_000_000);
+    expect(schoolAiCoachAmountKurus(12)).toBe(400_000);
     expect(schoolAiCoachAmountKurus(73)).toBe(1_460_000);
   });
 
@@ -81,10 +81,10 @@ describe("Kurum öder AI Koç — aylık rapor", () => {
       false
     );
     expect(report.items.map((i) => i.name)).toEqual(["Çınar Koleji", "Zeytin Dershanesi", null]);
-    expect(report.items[0]).toEqual({ institutionId: "b", name: "Çınar Koleji", counted: 1, billed: 50, amountKurus: 1_000_000, moduleOn: true });
+    expect(report.items[0]).toEqual({ institutionId: "b", name: "Çınar Koleji", counted: 1, billed: 20, amountKurus: 400_000, moduleOn: true });
     expect(report.items[1].moduleOn).toBe(false);
-    expect(report.totals).toEqual({ institutions: 3, counted: 6, billed: 150, amountKurus: 3_000_000 });
-    expect(report.minBilled).toBe(50);
+    expect(report.totals).toEqual({ institutions: 3, counted: 6, billed: 60, amountKurus: 1_200_000 });
+    expect(report.minBilled).toBe(20);
     expect(report.priceKurus).toBe(20_000);
   });
 
@@ -99,9 +99,9 @@ describe("Kurum öder AI Koç — aylık rapor", () => {
     const excel = schoolAiCoachExcelRows(report);
     expect(excel[0]).toHaveLength(SCHOOL_AI_COACH_EXCEL_HEADER.length);
     expect(excel).toEqual([
-      ["2026-11", "Zeytin", 4, 50, "200,00", "10000,00", "Açık"],
-      ["2026-11", "Adsız kurum", 1, 50, "200,00", "10000,00", "Kapalı"],
-      ["2026-11", "Toplam", 5, 100, "", "20000,00", ""],
+      ["2026-11", "Zeytin", 4, 20, "200,00", "4000,00", "Açık"],
+      ["2026-11", "Adsız kurum", 1, 20, "200,00", "4000,00", "Kapalı"],
+      ["2026-11", "Toplam", 5, 40, "", "8000,00", ""],
     ]);
   });
 });

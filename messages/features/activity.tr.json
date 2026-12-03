@@ -182,6 +182,7 @@
       "CONTACT_UPDATED": "Yetkili bilgisi güncellendi",
       "BILLING_UPDATED": "Fatura bilgisi güncellendi",
       "PANEL_MODULE_CHANGED": "Panel modülü açıldı / kapandı",
+      "SCHOOL_AI_COACH_SEATS_CHANGED": "AI Koç koltuk sayısı değişti",
       "QUESTION_DECIDED": "Havuz sorusu karara bağlandı",
       "QUESTION_APPROVAL_REVOKED": "Havuz sorusunun onayı geri alındı",
       "FLASHCARD_DECK_DECIDED": "Bilgi kartı destesi karara bağlandı",

@@ -2,8 +2,15 @@ import "server-only";
 
 import type { StaffContext } from "@/lib/api/server";
 import type { PanelModuleState, PanelModuleToggleInput } from "@/lib/domain/institutions/panel-modules";
+import type { SchoolAiCoachSeatLimitInput, SchoolAiCoachSeats } from "@/lib/domain/individual/school-ai-coach";
 import { recordAudit } from "./audit";
-import { getEdorasInstitution, getEdorasPanelModules, setEdorasPanelModule } from "./edoras";
+import {
+  getEdorasInstitution,
+  getEdorasPanelModules,
+  getEdorasSchoolAiCoachSeats,
+  setEdorasPanelModule,
+  setEdorasSchoolAiCoachSeatLimit,
+} from "./edoras";
 
 /**
  * Kurum ayrıntısı → "Panel modülleri" (GET/PATCH /api/institutions/{id}/modules). Edoras erişimi edoras.ts'te;
@@ -31,4 +38,28 @@ export async function setPanelModule(
     details: { module: input.key, enabled: input.enabled },
   });
   return modules;
+}
+
+/** "Kurum öder" AI Koç koltukları (GET/PUT /api/institutions/{id}/ai-coach-seats; Edoras 465). */
+export function getSchoolAiCoachSeats(institutionId: string): Promise<SchoolAiCoachSeats | null> {
+  return getEdorasSchoolAiCoachSeats(institutionId);
+}
+
+export async function setSchoolAiCoachSeatLimit(
+  institutionId: string,
+  input: SchoolAiCoachSeatLimitInput,
+  staff: StaffContext
+): Promise<SchoolAiCoachSeats | null> {
+  const updatedBy = `crm:${staff.fullName?.trim() || staff.userId}`;
+  const before = await getEdorasSchoolAiCoachSeats(institutionId);
+  const seats = await setEdorasSchoolAiCoachSeatLimit(institutionId, input.limit, updatedBy);
+  const institution = await getEdorasInstitution(institutionId);
+  await recordAudit(staff, {
+    action: "SCHOOL_AI_COACH_SEATS_CHANGED",
+    entityType: "institution",
+    entityId: institutionId,
+    entityLabel: institution?.name ?? null,
+    details: { before: before?.limit ?? null, after: input.limit },
+  });
+  return seats;
 }

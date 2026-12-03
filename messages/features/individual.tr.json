@@ -490,7 +490,7 @@
   "schoolAiCoach": {
     "title": "Kurum öder AI Koç",
     "description": "AI Koç'u kurumun ödediği okullar. Seçilen ayın faturası buradaki sayılarla elle kesilir.",
-    "rule": "Ayda en az bir gün AI Koç'u açık olan öğrenci o ayın tamamı için sayılır. Faturalanacak öğrenci, sayılan öğrenci sayısıdır; en az {min} öğrenci faturalanır. Öğrenci başı aylık {price}. Aday ve pasif öğrenciler sayılmaz.",
+    "rule": "Ayda en az bir gün AI Koç koltuğu olan öğrenci o ayın tamamı için sayılır. Faturalanacak öğrenci, sayılan öğrenci sayısıdır; en az {min} öğrenci faturalanır. Öğrenci başı aylık {price}. Aday ve pasif öğrenciler sayılmaz.",
     "export": "Excel'e aktar",
     "exported": "Dosya indirildi.",
     "totalAmount": "Ayın tutarı",

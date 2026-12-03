@@ -14,6 +14,7 @@ import type {
   RenewInput,
 } from "@/lib/domain/institutions/schemas";
 import type { PanelModuleToggleInput } from "@/lib/domain/institutions/panel-modules";
+import type { SchoolAiCoachSeatLimitInput } from "@/lib/domain/individual/school-ai-coach";
 import type { MessagingSettingToggleInput, TeacherMessagingScopeInput } from "@/lib/domain/institutions/messaging-permissions";
 import type { DemoCredentials } from "@/lib/domain/institutions/types";
 import { institutionsApi } from "./api";
@@ -162,6 +163,15 @@ export function useSetPanelModule(id: string) {
       // Mesajlaşma modülü açılıp kapanınca yetki kartı da tazelenir (kapalıyken uç boş liste döner).
       void queryClient.invalidateQueries({ queryKey: institutionKeys.messaging(id) });
     },
+  });
+}
+
+/** "Kurum öder" AI Koç koltuk sayısı (yalnız ADMIN). Sunucu güncel durumu döndürür → önbelleğe doğrudan yazılır. */
+export function useSetSchoolAiCoachSeatLimit(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SchoolAiCoachSeatLimitInput) => institutionsApi.setSchoolAiCoachSeatLimit(id, input),
+    onSuccess: (seats) => queryClient.setQueryData(institutionKeys.schoolAiCoachSeats(id), seats),
   });
 }
 

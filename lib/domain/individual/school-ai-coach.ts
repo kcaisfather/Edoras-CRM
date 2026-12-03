@@ -3,29 +3,31 @@
  * Veri Edoras'ta (panel migration 448): `school_ai_coach_months` sayım defteri (kurum, öğrenci, ay) + panel modülü
  * `ai_coach_school`. CRM yalnız OKUR (lib/server/edoras.ts); fatura ELLE kesilir, sistem yalnız raporlar.
  *
- * Kararlar (kullanıcı, 01.12):
- *   • DO1: anahtar açıkken okulun bütün öğrencileri (aday değil, pasife alınmamış) AI Koç'u ücretsiz kullanır.
+ * Kararlar (kullanıcı, 01.12; 03.12 KO1–KO5 ile koltuklu oldu — Edoras 465):
+ *   • KO2/KO5 (DO1'in yerine): anahtar açıkken yalnız KOLTUĞU olan etkin öğrenciler AI Koç'u ücretsiz kullanır; koltuk
+ *     SAYISINI CRM yazar (`school_ai_coach_plans`), öğrenciyi kurum yöneticisi panelde seçer (`school_ai_coach_seats`).
  *   • DO2: anahtarı yalnız Edoras ekibi açar (CRM, yalnız ADMIN) — ücret taahhüdü.
- *   • DO3 + DO5: ayda en az bir gün hakkı açık olan öğrenci o ayın TAMAMI sayılır; faturalanan = sayılan, en az 50
+ *   • DO3 + DO5 + KO1: ayda en az bir gün koltuğu olan öğrenci o ayın TAMAMI sayılır; faturalanan = sayılan, en az 20
  *     (o ay hiç sayılan yoksa 0). Birim fiyat öğrenci başı aylık 200 TL.
  *   • DO7: LGS kurumunda açılmaz (AI Koç YKS); bireysel ve özel öğretmen kurumunda anlamsız.
  *
  * ⚠️ Panel kopyası: kapı koşulu (`schoolAiCoachBlock`) ↔ 448 `school_ai_coach_institution` /
  * `school_ai_coach_record_month` (`program = 'yks'`, `not is_individual`, `coalesce(is_tutor, false) = false`).
  */
+import { z } from "zod";
 import { kurusToExcel } from "./web-payments";
 import type { CsvCell } from "@/lib/utils/csv";
 
 /** Panel modülü anahtarı (448 `panel_modules`). */
 export const SCHOOL_AI_COACH_MODULE_KEY = "ai_coach_school";
 
-/** DO5: ayda en az bu kadar öğrenci faturalanır (sayılan öğrenci varsa). */
-export const SCHOOL_AI_COACH_MIN_BILLED = 50;
+/** KO1: ayda en az bu kadar öğrenci faturalanır (sayılan öğrenci varsa; 448'de 50'ydi). ⚠️ Panel kopyası lib/school-ai-coach.ts. */
+export const SCHOOL_AI_COACH_MIN_BILLED = 20;
 
 /** Öğrenci başı aylık birim fiyat (kuruş): 200 TL. */
 export const SCHOOL_AI_COACH_PRICE_KURUS = 20_000;
 
-/** Faturalanacak öğrenci: hiç sayılan yoksa 0, varsa en az 50. */
+/** Faturalanacak öğrenci: hiç sayılan yoksa 0, varsa en az 20. */
 export function schoolAiCoachBilledStudents(counted: number): number {
   if (!Number.isFinite(counted) || counted <= 0) return 0;
   return Math.max(Math.floor(counted), SCHOOL_AI_COACH_MIN_BILLED);
@@ -35,6 +37,19 @@ export function schoolAiCoachBilledStudents(counted: number): number {
 export function schoolAiCoachAmountKurus(counted: number): number {
   return schoolAiCoachBilledStudents(counted) * SCHOOL_AI_COACH_PRICE_KURUS;
 }
+
+/** Koltuk sayısının üst sınırı (465 `school_ai_coach_plans.seat_limit` kısıtı). */
+export const SCHOOL_AI_COACH_SEAT_LIMIT_MAX = 100_000;
+
+/** Kurumun koltukları: CRM'in yazdığı sayı + dolu (koltuğu olan etkin öğrenci). 465 yoksa okunamaz → null. */
+export type SchoolAiCoachSeats = { limit: number; used: number };
+
+/** PUT /api/institutions/{id}/ai-coach-seats — koltuk sayısı. Doluluğun altına inmek serbest (KO5: yalnız yeni koltuk
+ * engellenir, verilmişler kalır). */
+export const schoolAiCoachSeatLimitSchema = z.object({
+  limit: z.number().int().min(0).max(SCHOOL_AI_COACH_SEAT_LIMIT_MAX),
+});
+export type SchoolAiCoachSeatLimitInput = z.input<typeof schoolAiCoachSeatLimitSchema>;
 
 /** Ay anahtarı ("2026-11") → defterdeki `month` değeri (ayın ilk günü, "2026-11-01"). */
 export function schoolAiCoachMonthDate(month: string): string {

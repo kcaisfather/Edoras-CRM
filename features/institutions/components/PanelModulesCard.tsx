@@ -13,6 +13,8 @@ import { useSetPanelModule } from "../mutations";
 import { useInstitutionPanelModules } from "../queries";
 import { formatDateTime } from "../format";
 import { SectionCard } from "./detail-cards";
+import { SchoolAiCoachSeatsEditor } from "./SchoolAiCoachSeatsEditor";
+import { SCHOOL_AI_COACH_MODULE_KEY } from "@/lib/domain/individual/school-ai-coach";
 
 /**
  * Edoras panel modülleri (ör. Muhasebe) — kurum bazında aç / kapa. Edoras'ın migration 300 sözleşmesi: satır yoksa
@@ -42,7 +44,7 @@ export function PanelModulesCard({ institution }: { institution: InstitutionDeta
             const pending = mutation.isPending && mutation.variables?.key === module.key;
             const inputId = `panel-module-${module.key}`;
             return (
-              <li key={module.key} className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-3">
+              <li key={module.key} className="flex flex-wrap items-start gap-3 rounded-xl border border-border bg-muted/30 p-3">
                 <Checkbox
                   id={inputId}
                   className="mt-0.5"
@@ -81,6 +83,11 @@ export function PanelModulesCard({ institution }: { institution: InstitutionDeta
                         : null}
                   </span>
                 </label>
+                {module.key === SCHOOL_AI_COACH_MODULE_KEY && (module.enabled || !module.isDefault) ? (
+                  <div className="basis-full pl-7">
+                    <SchoolAiCoachSeatsEditor institutionId={institution.id} isAdmin={isAdmin} moduleOn={module.enabled} />
+                  </div>
+                ) : null}
               </li>
             );
           })}

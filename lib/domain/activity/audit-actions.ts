@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = [
   "BILLING_UPDATED",
   // Edoras panel modülü (ör. Muhasebe) kurumda açıldı / kapandı: modül anahtarı ve yeni durum yazılır.
   "PANEL_MODULE_CHANGED",
+  // "Kurum öder" AI Koç koltuk sayısı (Edoras 465) değişti: önceki ve yeni sayı yazılır.
+  "SCHOOL_AI_COACH_SEATS_CHANGED",
   // Soru havuzu: onay/red (karar + panele aktarım sonucu) ve onayın geri alınması.
   "QUESTION_DECIDED",
   "QUESTION_APPROVAL_REVOKED",

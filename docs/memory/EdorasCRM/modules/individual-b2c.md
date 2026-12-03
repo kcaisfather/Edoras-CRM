@@ -185,9 +185,11 @@ gezinme YOK.** Panel tarafı (paralel yazıldı): YKS `lib/individual-crm-suppor
 
 ## Kurum öder AI Koç (`/individual/school-ai-coach`)
 
-B2C görev 92 "Kurum öder" (grill DO1–DO8, 01.12). Panel tarafı: YKS `supabase/migrations/448_school_paid_ai_coach.sql`
-(panel modülü `ai_coach_school`, varsayılan KAPALI; açıkken okulun bütün öğrencileri — aday değil, pasif değil — AI Koç'u
-ücretsiz kullanır). **SALT OKUNUR rapor; fatura ELLE kesilir.**
+B2C görev 92 "Kurum öder" (grill DO1–DO8, 01.12; **03.12 KOLTUKLU oldu — KO1–KO5, Edoras 465**). Panel tarafı: YKS
+`supabase/migrations/448_school_paid_ai_coach.sql` + `465_school_ai_coach_seats.sql` (panel modülü `ai_coach_school`,
+varsayılan KAPALI). ~~Açıkken okulun bütün öğrencileri AI Koç'u ücretsiz kullanır~~ → 465: hak = anahtar açık ∧ koltuk ∧
+öğrenci etkin (aday değil, pasif değil). Koltuk SAYISINI CRM yazar, hangi öğrenciye verileceğini kurum yöneticisi panelde
+seçer (Öğrenciler → "Koltukları yönet"). **Rapor SALT OKUNUR; fatura ELLE kesilir.**
 
 > ⚠️ **2026-12-01: kodlandı, commit'siz** (dal `b2c-dershane-oder`). **448 hiçbir canlı veritabanına UYGULANMADI** →
 > `school_ai_coach_months` yok → PGRST205 / 42P01 → 503 CONFIG_MISSING → ekranda "Henüz kurulmadı … 448" kutusu.
@@ -196,7 +198,7 @@ B2C görev 92 "Kurum öder" (grill DO1–DO8, 01.12). Panel tarafı: YKS `supaba
   Defterdeki `month` = ayın ilk günü (`schoolAiCoachMonthDate`).
 - **Satır** = o ay defterde en az bir satırı olan kurum: kurum adı, **sayılan öğrenci** (o ay en az bir gün hakkı açık
   olan öğrenci ayın tamamı; öğrencisi silinmiş `student_id` null satır da ayrı sayılır), **faturalanacak öğrenci** (DO5:
-  sayılan 0 ise 0, değilse en az 50 — "(en az)" notu), **tutar** = faturalanan × 200 TL (20 000 kuruş), **modül şu an**
+  sayılan 0 ise 0, değilse en az **20** (KO1; 448'de 50'ydi) — "(en az)" notu), **tutar** = faturalanan × 200 TL (20 000 kuruş), **modül şu an**
   (`institution_panel_modules` satırı; satır yoksa / NULL ise katalog `default_enabled`). Ada göre sıralı, altta Toplam.
 - Defteri yalnız panel yazar (anahtar açılınca tetikleyici + gece 00:10 işi); kapanan kurumun geçmiş ayı raporda kalır.
 - **Excel:** istemcide `downloadCsv` (";" + BOM, Maliyet / Büyüme listeleriyle aynı); ekrandaki tablo + Toplam satırı.
@@ -211,6 +213,18 @@ B2C görev 92 "Kurum öder" (grill DO1–DO8, 01.12). Panel tarafı: YKS `supaba
   (`listEdorasSchoolAiCoachMonthRows`, `getEdorasSchoolAiCoachModuleStates`), akış `lib/server/individual.ts`
   `getSchoolAiCoachReport`, uç `GET /api/individual/school-ai-coach?month`, ekran `SchoolAiCoachPage`, metinler
   `individual.schoolAiCoach.*`.
+- **Koltuk sayısı (465, KO1/KO2; CRM 0a7f523 origin/b2c):** Kurum ayrıntısı → Panel modülleri → "Edoras AI Koç — Kurum
+  Öder" satırının altında `SchoolAiCoachSeatsEditor`: "AI Koç koltukları: dolu/sınır" + "Koltuk sayısı" + Kaydet (yalnız
+  ADMIN; diğer rollerde yalnız doluluk). Uç `GET/PUT /api/institutions/{id}/ai-coach-seats` (`schoolAiCoachSeatLimitSchema`,
+  0–100 000) → `lib/server/edoras.ts` `getEdorasSchoolAiCoachSeats` (RPC `school_ai_coach_seat_summary`) /
+  `setEdorasSchoolAiCoachSeatLimit` (`school_ai_coach_plans` upsert, `updated_by = crm:<ad>`); denetim kaydı
+  `SCHOOL_AI_COACH_SEATS_CHANGED`. Doluluğun altına inmek serbest (verilmiş koltuklar kalır, yalnız yeni koltuk
+  engellenir). 465 yoksa okunamaz → "Henüz kurulmadı" notu. Öğrenci seçimi CRM'de YOK (yalnız panel yöneticisi).
+  `SCHOOL_AI_COACH_MIN_BILLED` ↔ panel `lib/school-ai-coach.ts` `SCHOOL_AI_COACH_MIN_BILLED_STUDENTS` (ikisi de 20) elle eş tutulur.
+- **Tur (03.12, yerel yığın, GEÇTİ):** anahtar aç → koltuk 1 kaydet ("0/1 dolu", plan satırı `crm:<ad>`) → panelde
+  yönetici sınırı aşamadı, 1 öğrenciye verdi, emülatörde "Okulun sana AI Koç verdi" çıktı, geri alınınca bitti.
+  Yerel CRM düzeneği: 27 migration'ı yerel DB'ye uygula, GoTrue ile kullanıcı + `crm_staff` ADMIN, `.env.local`'de
+  iki Supabase de 54321, `next dev --webpack`; bitince `crm_*` tablo + fonksiyonlarını DROP et, sonra kullanıcıyı sil.
 
 ## Dosyalar
 

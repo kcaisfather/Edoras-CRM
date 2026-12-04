@@ -226,7 +226,8 @@ async function fetchAllObjectiveIds(
 export async function listPendingDecks(limit = 100, ai?: AiFilter): Promise<PoolDeck[]> {
   let query = getSupabaseAdminClient().from("crm_flashcard_decks").select(DECK_COLUMNS).eq("status", "PENDING");
   if (ai === "NONE") query = query.is("ai_verdict", null);
-  else if (ai) query = query.eq("ai_verdict", ai);
+  // Destede "cevap" yok: BELIRSIZ_COZUM bütün BELİRSİZ'leri gösterir.
+  else if (ai) query = query.eq("ai_verdict", ai === "BELIRSIZ_COZUM" ? "BELIRSIZ" : ai);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
   if (error) throw dbError(error);
   return ((data ?? []) as DeckRow[]).map(toDto);

@@ -1,10 +1,12 @@
-export type AiFilterValue = "ALL" | "RED" | "BELIRSIZ" | "ONAY" | "NONE";
-export type AiCounts = { ONAY: number; RED: number; BELIRSIZ: number; NONE: number };
+export type AiFilterValue = "ALL" | "RED" | "BELIRSIZ" | "BELIRSIZ_COZUM" | "ONAY" | "NONE";
+/** `BELIRSIZ_COZUM` yalnız soru kuyruğunda gelir (BELİRSİZ'in alt kümesi); gelmezse düğmesi çizilmez. */
+export type AiCounts = { ONAY: number; RED: number; BELIRSIZ: number; NONE: number; BELIRSIZ_COZUM?: number };
 
 const OPTIONS: { value: AiFilterValue; label: string }[] = [
   { value: "ALL", label: "Tümü" },
   { value: "RED", label: "Red önerilenler" },
   { value: "BELIRSIZ", label: "Emin olmadıkları" },
+  { value: "BELIRSIZ_COZUM", label: "↳ Cevabı tutmayanlar" },
   { value: "ONAY", label: "Onay önerilenler" },
   { value: "NONE", label: "Henüz bakılmamış" },
 ];
@@ -22,7 +24,7 @@ export function AiReviewFilterBar({
   const total = counts ? counts.ONAY + counts.RED + counts.BELIRSIZ + counts.NONE : null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Haiku kararına göre süz">
-      {OPTIONS.map((o) => {
+      {OPTIONS.filter((o) => o.value !== "BELIRSIZ_COZUM" || counts?.BELIRSIZ_COZUM !== undefined).map((o) => {
         const n = counts ? (o.value === "ALL" ? total : counts[o.value]) : null;
         return (
           <button

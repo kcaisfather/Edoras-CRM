@@ -11,6 +11,7 @@ import {
   questionAutoRejectEligible,
   autoRejectNote,
   readAutoDecisionFlags,
+  SOLVE_MISMATCH_REASON_PREFIX,
   type AiFilter,
   type AiReviewBatch,
   type AiVerdict,
@@ -159,6 +160,7 @@ export async function ingestQuestionBatch(input: IngestBatchInput): Promise<Inge
 export async function listPendingQuestions(limit = 200, ai?: AiFilter): Promise<PoolQuestion[]> {
   let query = getSupabaseAdminClient().from("crm_question_pool").select(POOL_COLUMNS).eq("status", "PENDING");
   if (ai === "NONE") query = query.is("ai_verdict", null);
+  else if (ai === "BELIRSIZ_COZUM") query = query.eq("ai_verdict", "BELIRSIZ").like("ai_reason", `${SOLVE_MISMATCH_REASON_PREFIX}%`);
   else if (ai) query = query.eq("ai_verdict", ai);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
   if (error) throw dbError(error);

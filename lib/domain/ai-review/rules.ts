@@ -35,10 +35,22 @@ export type AutoAction = "approve" | "reject" | "none";
 
 const DEFAULT_MIN_CONFIDENCE = 0.9;
 
-/** Kuyruk süzgeci: `?ai=RED|BELIRSIZ|ONAY|NONE` (NONE = henüz denetlenmemiş). Geçersiz/boş değer = süzgeç yok. */
-export type AiFilter = AiVerdict | "NONE";
+/**
+ * Soru BELİRSİZ gerekçesinin başı, Haiku'nun anahtarı görmeden bulduğu cevap anahtardan FARKLIYSA (gece işi
+ * `edoras-soru-havuzu/review/verdict.ts` `questionVerdict` bu metinle yazar; orada değişirse burası da değişmeli).
+ * Diğer BELİRSİZ'lerde cevap tutuyor, yalnız denetçinin çekincesi var — insan önce bu küçük grubu görmeli.
+ */
+export const SOLVE_MISMATCH_REASON_PREFIX = "Bağımsız çözüm";
+
+/**
+ * Kuyruk süzgeci: `?ai=RED|BELIRSIZ|BELIRSIZ_COZUM|ONAY|NONE` (NONE = henüz denetlenmemiş; BELIRSIZ_COZUM = BELİRSİZ'lerin
+ * cevabı tutmayanları, yalnız soruda anlamlı — destede BELIRSIZ gibi davranır). Geçersiz/boş değer = süzgeç yok.
+ */
+export type AiFilter = AiVerdict | "NONE" | "BELIRSIZ_COZUM";
 export function parseAiFilter(value: string | null): AiFilter | undefined {
-  return value === "NONE" || (AI_VERDICTS as readonly string[]).includes(value ?? "") ? (value as AiFilter) : undefined;
+  return value === "NONE" || value === "BELIRSIZ_COZUM" || (AI_VERDICTS as readonly string[]).includes(value ?? "")
+    ? (value as AiFilter)
+    : undefined;
 }
 
 /** Bayraklar yalnız `"1"` ile açılır; boş/başka değer = kapalı. Eşik 0..1 dışındaysa varsayılan (0.9). */

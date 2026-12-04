@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { QuestionObjections } from "./QuestionObjections";
+import { TopicBadge, TopicPicker, TopiclessFilter } from "./TopicPicker";
 import { AiReviewBadge, AiReviewFilterBar, AiReviewNote, type AiCounts, type AiFilterValue } from "@/features/ai-review";
 
 type Difficulty = "easy" | "medium" | "hard";
@@ -36,6 +37,8 @@ type PoolQuestion = {
   aiReason: string | null;
   autoReviewed: boolean;
   inPanel?: boolean;
+  /** Yalnız "Onaylananlar": paneldeki konu (478); boş = konusuz, AI Koç'a yazılmaz. */
+  panelTopic?: { id: number; label: string } | null;
 };
 
 const TRANSFER_NOTICE: Record<string, string> = {
@@ -68,9 +71,12 @@ export function QuestionPoolReview() {
   const [aiFilter, setAiFilter] = useState<AiFilterValue>("ALL");
   const [counts, setCounts] = useState<AiCounts | null>(null);
   const [picked, setPicked] = useState<Record<string, Difficulty>>({});
+  // "Onaylananlar"da yalnız konusuz sorular (panelde konusu boş YKS; elle konu seçimi 04.12).
+  const [topiclessOnly, setTopiclessOnly] = useState(false);
 
   const load = useCallback(async () => {
-    const url = view === "approved" ? "/api/question-pool?status=approved" : aiFilter === "ALL" ? "/api/question-pool" : `/api/question-pool?ai=${aiFilter}`;
+    const approvedUrl = topiclessOnly ? "/api/question-pool?status=approved&topic=none" : "/api/question-pool?status=approved";
+    const url = view === "approved" ? approvedUrl : aiFilter === "ALL" ? "/api/question-pool" : `/api/question-pool?ai=${aiFilter}`;
     const res = await fetch(url, { cache: "no-store" });
     setError(null);
     if (!res.ok) {
@@ -79,7 +85,7 @@ export function QuestionPoolReview() {
       return;
     }
     setItems((await res.json()) as PoolQuestion[]);
-  }, [view, aiFilter]);
+  }, [view, aiFilter, topiclessOnly]);
 
   const loadCounts = useCallback(async () => {
     const res = await fetch("/api/question-pool?summary=1", { cache: "no-store" });
@@ -126,6 +132,13 @@ export function QuestionPoolReview() {
     setItems(null); // eski listenin satırları yeni sekmenin düğmeleriyle görünmesin
     setNotice(null);
     setView(next);
+  }
+
+  function topicSaved(id: string, topic: { id: number; label: string }) {
+    // Konusuz süzgecinde konusu seçilen soru listeden çıkar; "Tümü"nde etiketi güncellenir.
+    setItems((prev) =>
+      topiclessOnly ? (prev ?? []).filter((q) => q.id !== id) : (prev ?? []).map((q) => (q.id === id ? { ...q, panelTopic: topic } : q)),
+    );
   }
 
   const notInPanel = view === "approved" ? (items ?? []).filter((q) => !q.inPanel).length : 0;
@@ -183,6 +196,15 @@ export function QuestionPoolReview() {
           }}
         />
       ) : null}
+      {view === "approved" ? (
+        <TopiclessFilter
+          value={topiclessOnly}
+          onChange={(next) => {
+            setItems(null);
+            setTopiclessOnly(next);
+          }}
+        />
+      ) : null}
 
       {error ? <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {notice ? <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{notice}</p> : null}
@@ -194,7 +216,9 @@ export function QuestionPoolReview() {
 
       {items === null ? <p className="text-sm text-muted-foreground">Yükleniyor…</p> : null}
       {items && items.length === 0 && !error ? (
-        <p className="text-sm text-muted-foreground">{view === "approved" ? "Onaylanmış soru yok." : "Onay bekleyen soru yok."}</p>
+        <p className="text-sm text-muted-foreground">
+          {view === "approved" ? (topiclessOnly ? "Konusuz soru yok." : "Onaylanmış soru yok.") : "Onay bekleyen soru yok."}
+        </p>
       ) : null}
 
       <ul className="space-y-4">
@@ -214,6 +238,7 @@ export function QuestionPoolReview() {
               {view === "approved" ? (
                 <span className="rounded bg-muted px-2 py-0.5 font-medium">{q.inPanel ? "Öğrenciye açık" : "Aktarılamadı"}</span>
               ) : null}
+              {view === "approved" && q.inPanel && q.program === "yks" ? <TopicBadge topic={q.panelTopic ?? null} /> : null}
             </div>
             <AiReviewNote verdict={q.aiVerdict} reason={q.aiReason} />
             <p className="whitespace-pre-line text-sm">{q.body.stem}</p>
@@ -237,14 +262,23 @@ export function QuestionPoolReview() {
             {q.body.explanation ? <p className="text-xs text-muted-foreground">Açıklama: {q.body.explanation}</p> : null}
             <Basis q={q} />
             {view === "approved" ? (
-              <button
-                type="button"
-                disabled={busyId === q.id}
-                onClick={() => void revoke(q.id)}
-                className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
-              >
-                Onayı geri al
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busyId === q.id}
+                  onClick={() => void revoke(q.id)}
+                  className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+                >
+                  Onayı geri al
+                </button>
+                {q.inPanel && q.program === "yks" ? (
+                  <TopicPicker
+                    questionId={q.id}
+                    current={q.panelTopic ?? null}
+                    onSaved={(topic) => topicSaved(q.id, topic)}
+                  />
+                ) : null}
+              </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 text-sm">

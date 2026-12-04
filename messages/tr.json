@@ -98,7 +98,10 @@
         "KCA_ASSIGNEE_INVALID": "Sorumlu kişi bu projenin üyesi değil. Önce KCA Panel'de projeye ekleyin.",
         "KCA_TASK_NOT_REVIEW": "Görev onay beklemiyor.",
         "KCA_UNAVAILABLE": "KCA Panel veritabanına (Turso) ulaşılamadı. Biraz sonra tekrar deneyin.",
-        "TOO_FEW_CARDS": "Onay için destede en az 4 kart kalmalı."
+        "TOO_FEW_CARDS": "Onay için destede en az 4 kart kalmalı.",
+        "QUESTION_NOT_IN_PANEL": "Soru panelde yok (aktarılamamış).",
+        "QUESTION_TOPIC_YKS_ONLY": "Konu yalnız YKS sorusunda seçilir.",
+        "QUESTION_TOPIC_INVALID": "Bu konu TYT/AYT kataloğunda yok."
       }
     },
     "cancel": "İptal",

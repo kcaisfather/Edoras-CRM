@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = [
   // Soru havuzu: onay/red (karar + panele aktarım sonucu) ve onayın geri alınması.
   "QUESTION_DECIDED",
   "QUESTION_APPROVAL_REVOKED",
+  // Onaylı sorunun paneldeki konusu elle seçildi (04.12): yeni ve önceki konu kimliği yazılır.
+  "QUESTION_TOPIC_SET",
   // Bilgi kartı havuzu: deste onay/red (karar + panele aktarım + çıkarılan kart sayısı) ve onayın geri alınması.
   "FLASHCARD_DECK_DECIDED",
   "FLASHCARD_DECK_APPROVAL_REVOKED",

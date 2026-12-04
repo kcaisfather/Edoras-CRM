@@ -747,15 +747,119 @@ export async function deactivateEdorasMiniTestQuestion(crmQuestionId: string): P
   if (error) throw dbError(error);
 }
 
-export async function listEdorasActiveMiniTestQuestionIds(crmQuestionIds: string[]): Promise<Set<string>> {
-  if (crmQuestionIds.length === 0) return new Set();
+// --- Sorunun konusu (Edoras migration 478 `mini_test_questions.topic_id`; elle seçim 04.12) ---
+
+/** Etkin satırların konusu: CRM kimliği → konu (boş = konusuz). Panelde etkin olmayan soru haritada yok. */
+export async function listEdorasActiveMiniTestTopics(crmQuestionIds: string[]): Promise<Map<string, number | null>> {
+  if (crmQuestionIds.length === 0) return new Map();
   const { data, error } = await getEdorasAdminClient()
     .from("mini_test_questions")
-    .select("crm_question_id")
+    .select("crm_question_id, topic_id")
     .eq("active", true)
     .in("crm_question_id", crmQuestionIds);
   if (error) throw dbError(error);
-  return new Set(((data ?? []) as { crm_question_id: string }[]).map((r) => r.crm_question_id));
+  return new Map(
+    ((data ?? []) as { crm_question_id: string; topic_id: number | null }[]).map((r) => [r.crm_question_id, r.topic_id]),
+  );
+}
+
+/** Konusu boş, etkin YKS sorularının CRM kimlikleri (onay ekranı "Konusuz" süzgeci). */
+export async function listEdorasTopiclessMiniTestQuestionIds(): Promise<string[]> {
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<{ crm_question_id: string }>((a, b) =>
+    db
+      .from("mini_test_questions")
+      .select("crm_question_id")
+      .eq("active", true)
+      .eq("program", "yks")
+      .is("topic_id", null)
+      .order("created_at", { ascending: false })
+      .range(a, b),
+  );
+  return rows.map((r) => r.crm_question_id);
+}
+
+export type EdorasMiniTestQuestionTopic = { objectiveId: number | null; topicId: number | null; active: boolean };
+
+export async function getEdorasMiniTestQuestionTopic(crmQuestionId: string): Promise<EdorasMiniTestQuestionTopic | null> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("mini_test_questions")
+    .select("objective_id, topic_id, active")
+    .eq("crm_question_id", crmQuestionId)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  if (!data) return null;
+  const row = data as { objective_id: number | null; topic_id: number | null; active: boolean };
+  return { objectiveId: row.objective_id, topicId: row.topic_id, active: row.active };
+}
+
+/** Kazanımın konu bağları (reddedilen dahil; süzme `buildTopicChoices`'ta). */
+export async function listEdorasObjectiveTopicLinks(objectiveId: number): Promise<{ topicId: number; status: string }[]> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("objective_topic_links")
+    .select("topic_id, status")
+    .eq("objective_id", objectiveId);
+  if (error) throw dbError(error);
+  return ((data ?? []) as { topic_id: number; status: string }[]).map((r) => ({ topicId: r.topic_id, status: r.status }));
+}
+
+export type EdorasCatalogTopic = {
+  id: number;
+  name: string;
+  subject: string;
+  exam: "TYT" | "AYT";
+  subjectOrder: number | null;
+};
+
+type OneOrMany<T> = T | T[] | null;
+type CatalogTopicRow = {
+  id: number;
+  name: string;
+  subject: OneOrMany<{ name: string; sort_order: number | null; category: OneOrMany<{ name: string }> }>;
+};
+const firstOf = <T>(value: OneOrMany<T> | undefined): T | null => (Array.isArray(value) ? (value[0] ?? null) : (value ?? null));
+
+let catalogCache: { at: number; topics: EdorasCatalogTopic[] } | null = null;
+const CATALOG_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Ortak TYT/AYT konu kataloğu (kurum dersi değil: `subjects.institution_id` boş). 478'in konu kuralıyla aynı aile.
+ * 10 dakika süreç içinde saklanır (katalog nadiren değişir; liste her açılışta okunur).
+ */
+export async function listEdorasYksCatalogTopics(): Promise<EdorasCatalogTopic[]> {
+  if (catalogCache && Date.now() - catalogCache.at < CATALOG_TTL_MS) return catalogCache.topics;
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<CatalogTopicRow>(
+    (a, b) =>
+      db
+        .from("topics")
+        .select("id, name, subject:subjects!inner(name, sort_order, category:education_categories!inner(name))")
+        .is("subject.institution_id", null)
+        .eq("subject.category.program", "yks")
+        .in("subject.category.name", ["TYT", "AYT"])
+        .order("id")
+        .range(a, b) as unknown as PromiseLike<{ data: CatalogTopicRow[] | null; error: { code?: string; message?: string } | null }>,
+  );
+  const topics: EdorasCatalogTopic[] = [];
+  for (const row of rows) {
+    const subject = firstOf(row.subject);
+    const exam = firstOf(subject?.category)?.name;
+    if (!subject || (exam !== "TYT" && exam !== "AYT")) continue;
+    topics.push({ id: row.id, name: row.name, subject: subject.name, exam, subjectOrder: subject.sort_order });
+  }
+  catalogCache = { at: Date.now(), topics };
+  return topics;
+}
+
+/** Konuyu elle yazar (etkin ya da pasif satır). Satır yoksa false. */
+export async function setEdorasMiniTestQuestionTopic(crmQuestionId: string, topicId: number): Promise<boolean> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("mini_test_questions")
+    .update({ topic_id: topicId, updated_at: new Date().toISOString() })
+    .eq("crm_question_id", crmQuestionId)
+    .select("crm_question_id");
+  if (error) throw dbError(error);
+  return (data ?? []).length > 0;
 }
 
 // --- Bilgi kartı (Edoras migration 379 `flashcards`) ---

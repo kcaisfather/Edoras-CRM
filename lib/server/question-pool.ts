@@ -6,6 +6,7 @@ import { isWellFormedBody, questionContentHash, type QuestionBody, type Question
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
 import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
+import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
 import type { IngestBatchInput, QuestionDecisionInput } from "@/lib/domain/question-pool/schemas";
 import {
   autoAction,
@@ -23,7 +24,12 @@ import { createCompensator, type Compensator } from "./compensation";
 import {
   deactivateEdorasMiniTestQuestion,
   findEdorasObjectiveCandidates,
-  listEdorasActiveMiniTestQuestionIds,
+  getEdorasMiniTestQuestionTopic,
+  listEdorasActiveMiniTestTopics,
+  listEdorasObjectiveTopicLinks,
+  listEdorasTopiclessMiniTestQuestionIds,
+  listEdorasYksCatalogTopics,
+  setEdorasMiniTestQuestionTopic,
   upsertEdorasMiniTestQuestion,
 } from "./edoras";
 
@@ -168,18 +174,88 @@ export async function listPendingQuestions(limit = 200, ai?: AiFilter): Promise<
   return ((data ?? []) as PoolRow[]).map(toDto);
 }
 
-/** Onaylananlar, son onay önce. `inPanel`: soru Mini Test'te öğrenciye açık. */
-export async function listApprovedQuestions(limit = 200): Promise<(PoolQuestion & { inPanel: boolean })[]> {
+export type ApprovedQuestion = PoolQuestion & {
+  /** Soru Mini Test'te öğrenciye açık. */
+  inPanel: boolean;
+  /** Paneldeki konu (478); boş = konusuz (AI Koç'a yazılmaz, konu testinde çıkmaz). Yalnız `inPanel` iken anlamlı. */
+  panelTopic: { id: number; label: string } | null;
+};
+
+/**
+ * Onaylananlar, son onay önce. `topicless`: yalnız panelde etkin ama konusu boş YKS soruları (04.12 — elle konu seçimi;
+ * kimlikler panelden gelir, CRM'de konu tutulmaz).
+ */
+export async function listApprovedQuestions(limit = 200, options: { topicless?: boolean } = {}): Promise<ApprovedQuestion[]> {
+  let query = getSupabaseAdminClient().from("crm_question_pool").select(POOL_COLUMNS).eq("status", "APPROVED");
+  if (options.topicless) {
+    const ids = (await listEdorasTopiclessMiniTestQuestionIds()).slice(0, limit);
+    if (ids.length === 0) return [];
+    query = query.in("id", ids);
+  }
+  const { data, error } = await query.order("reviewed_at", { ascending: false }).limit(limit);
+  if (error) throw dbError(error);
+  const rows = (data ?? []) as PoolRow[];
+  const [panelTopics, catalog] = await Promise.all([
+    listEdorasActiveMiniTestTopics(rows.map((row) => row.id)),
+    // Katalog yalnız etiket içindir: okunamazsa liste kimlikle ("Konu #12") açılır.
+    listEdorasYksCatalogTopics().catch((catalogError: unknown) => {
+      console.error("[question-pool] konu kataloğu okunamadı", catalogError instanceof Error ? catalogError.message : catalogError);
+      return [];
+    }),
+  ]);
+  const byId = new Map(catalog.map((topic) => [topic.id, topic]));
+  return rows.map((row) => {
+    const topicId = panelTopics.get(row.id) ?? null;
+    const topic = topicId === null ? undefined : byId.get(topicId);
+    return {
+      ...toDto(row),
+      inPanel: panelTopics.has(row.id),
+      panelTopic: topicId === null ? null : { id: topicId, label: topic ? topicLabel(topic) : `Konu #${topicId}` },
+    };
+  });
+}
+
+/** Konu seçimi yalnız panelde satırı olan onaylı YKS sorusunda (LGS'nin TYT/AYT kataloğu yok). */
+async function requireTopicEditable(id: string): Promise<{ row: PoolRow; objectiveId: number | null; topicId: number | null }> {
   const { data, error } = await getSupabaseAdminClient()
     .from("crm_question_pool")
     .select(POOL_COLUMNS)
+    .eq("id", id)
     .eq("status", "APPROVED")
-    .order("reviewed_at", { ascending: false })
-    .limit(limit);
+    .maybeSingle();
   if (error) throw dbError(error);
-  const rows = (data ?? []) as PoolRow[];
-  const active = await listEdorasActiveMiniTestQuestionIds(rows.map((row) => row.id));
-  return rows.map((row) => ({ ...toDto(row), inPanel: active.has(row.id) }));
+  if (!data) throw new HttpError(404, "NOT_FOUND");
+  const row = data as PoolRow;
+  if (row.program !== "yks") throw new HttpError(409, "QUESTION_TOPIC_YKS_ONLY");
+  const panel = await getEdorasMiniTestQuestionTopic(id);
+  if (!panel) throw new HttpError(409, "QUESTION_NOT_IN_PANEL");
+  return { row, objectiveId: panel.objectiveId, topicId: panel.topicId };
+}
+
+/** Konu seçenekleri: kazanımın bağlı konuları önce, sonra katalog. */
+export async function getQuestionTopicChoices(id: string): Promise<TopicChoices & { currentTopicId: number | null }> {
+  const { objectiveId, topicId } = await requireTopicEditable(id);
+  const [catalog, links] = await Promise.all([
+    listEdorasYksCatalogTopics(),
+    objectiveId === null ? Promise.resolve([]) : listEdorasObjectiveTopicLinks(objectiveId),
+  ]);
+  return { ...buildTopicChoices(catalog, links), currentTopicId: topicId };
+}
+
+/** Konuyu panelde yazar. Konu ortak TYT/AYT kataloğunda olmalı. */
+export async function setQuestionTopic(id: string, topicId: number, staff: StaffContext): Promise<{ topicId: number }> {
+  const { row, topicId: previousTopicId } = await requireTopicEditable(id);
+  const catalog = await listEdorasYksCatalogTopics();
+  if (!catalog.some((topic) => topic.id === topicId)) throw new HttpError(400, "QUESTION_TOPIC_INVALID");
+  if (!(await setEdorasMiniTestQuestionTopic(id, topicId))) throw new HttpError(409, "QUESTION_NOT_IN_PANEL");
+  await recordAudit(staff, {
+    action: "QUESTION_TOPIC_SET",
+    entityType: "question",
+    entityId: id,
+    entityLabel: row.objective_code,
+    details: { topicId, previousTopicId },
+  });
+  return { topicId };
 }
 
 export type PanelTransfer = "transferred" | "ambiguous" | "not_found";

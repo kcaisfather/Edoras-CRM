@@ -180,6 +180,7 @@
       "PANEL_MODULE_CHANGED": "Panel modülü açıldı / kapandı",
       "QUESTION_DECIDED": "Havuz sorusu karara bağlandı",
       "QUESTION_APPROVAL_REVOKED": "Havuz sorusunun onayı geri alındı",
+      "QUESTION_TOPIC_SET": "Havuz sorusunun konusu seçildi",
       "FLASHCARD_DECK_DECIDED": "Bilgi kartı destesi karara bağlandı",
       "FLASHCARD_DECK_APPROVAL_REVOKED": "Bilgi kartı destesinin onayı geri alındı",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",

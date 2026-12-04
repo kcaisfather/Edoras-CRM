@@ -12,5 +12,7 @@ export const GET = route(async (request: Request) => {
   // `?summary=1`: bekleyenlerin Haiku kararına göre sayıları (süzgeç düğmeleri). `?ai=RED|BELIRSIZ|BELIRSIZ_COZUM|ONAY|NONE`: süzülmüş liste.
   if (params.get("summary") === "1") return ok(await countPendingByAiVerdict("crm_question_pool"));
   const approved = params.get("status") === "approved";
-  return ok(approved ? await listApprovedQuestions() : await listPendingQuestions(200, parseAiFilter(params.get("ai"))));
+  // `?status=approved&topic=none`: panelde konusu boş YKS soruları (elle konu seçimi, 04.12).
+  if (approved) return ok(await listApprovedQuestions(200, { topicless: params.get("topic") === "none" }));
+  return ok(await listPendingQuestions(200, parseAiFilter(params.get("ai"))));
 });

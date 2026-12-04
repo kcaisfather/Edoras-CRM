@@ -20,6 +20,16 @@ Gece üreticisi (`edoras-soru-havuzu`) soru partisini CRM'e gönderir (`crm_ques
 ## İtirazlar sekmesi (17.11, YAYINDA — CRM b12bbe6; panel migration 398 TR'de canlı)
 Panel migration 398 `mini_test_question_objections` (öğrenci mobilde "İtiraz et"). CRM yalnız okur/kapatır: `listEdorasOpenQuestionObjections` + `closeEdorasQuestionObjections` + `getEdorasQuestionCrmId` (`lib/server/edoras.ts`), saf toplama `lib/domain/question-pool/objections.ts`, uçlar `GET /api/question-pool/objections` ve `POST …/objections/[questionId]` `{action: revoke|resolve|dismiss}`, ekran `features/question-pool/QuestionObjections.tsx` (Soru onayı'nda "İtirazlar" sekmesi). Soru OTOMATİK GİZLENMEZ; `revoke` = mevcut `revokeQuestionApproval` + itirazları ÇÖZÜLDÜ say. Öğrenci kimliği CRM'e gelmez. Panel migration 398 uygulanmadan sekme boş/hata verir (tablo yok).
 
+## Sorunun konusu — elle seçim (04.12; migration YOK)
+Panel konuyu (`mini_test_questions.topic_id`, panel migration 478) kazanımın konu bağından kendisi seçer; kazanım birden çok
+farklı adlı konuya bağlıysa (edebiyatta dönemler) boş kalır → AI Koç'a yazılmaz, konu testinde çıkmaz (04.12: aktif 388 YKS
+sorusunun 87'si). "Onaylananlar → Konusuz" süzgeci bu soruları panelden listeler (`?status=approved&topic=none`); kartta
+"Konu: …" / "Konusuz" etiketi; "Konu seç" → `GET/PUT /api/question-pool/[id]/topic` (kazanımın bağlı konuları önce, sonra ortak
+TYT/AYT kataloğu, `lib/domain/question-pool/topic-choice.ts`). Seçim YALNIZ panelde saklanır; yeniden onay `topic_id`
+göndermediği için korunur, kazanım değişirse panel tetikleyicisi yeniden hesaplar, panelde `refresh_mini_test_topics(true)` ezer.
+Denetim kaydı `QUESTION_TOPIC_SET` (yeni + önceki konu). Yalnız YKS + panelde satırı olan onaylı soru. Sorgular yerel PostgREST'te
+sınandı; tarayıcı turu yapılmadı.
+
 ## Yayın sırası (program)
 
 1. Üretici push (program gönderen sürüm; eski CRM fazla alanı yok sayar).

@@ -88,6 +88,10 @@ export const API_ERROR_CODES = [
   "KCA_UNAVAILABLE",
   // Bilgi kartı destesi: onayda çıkarılan kartlar sonrası en az 4 kart kalmalı.
   "TOO_FEW_CARDS",
+  // Onaylı sorunun konusu (lib/server/question-pool.ts → setQuestionTopic, 04.12).
+  "QUESTION_NOT_IN_PANEL",
+  "QUESTION_TOPIC_YKS_ONLY",
+  "QUESTION_TOPIC_INVALID",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

@@ -66,5 +66,10 @@ export const questionDecisionSchema = z.object({
     .transform((v) => (v ? v : null)),
 });
 
+/** Onaylı sorunun paneldeki konusu (topics.id, 478). */
+export const questionTopicSchema = z.object({
+  topicId: z.number().int().positive(),
+});
+
 export type IngestBatchInput = z.infer<typeof ingestBatchSchema>;
 export type QuestionDecisionInput = z.infer<typeof questionDecisionSchema>;

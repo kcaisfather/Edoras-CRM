@@ -163,6 +163,39 @@ export async function ingestQuestionBatch(input: IngestBatchInput): Promise<Inge
   return { alreadyRun: false, inserted, skippedDuplicate, rejectedByCheck };
 }
 
+export const EXISTING_STEMS_MAX_CODES = 20;
+export const EXISTING_STEMS_PER_CODE = 20;
+const EXISTING_STEM_MAX_CHARS = 400;
+
+/**
+ * Gece üreticisi için (04.12): verilen kazanım kodlarındaki bekleyen + onaylı LLM sorularının kökleri, kod başına en yeni
+ * `EXISTING_STEMS_PER_CODE`. Üretici aynı kazanımı 2 gece üretir; ikinci gece bunları görüp aynı fikri tekrar etmez.
+ * Reddedilenler dönmez (fikir iyi, yazım kötü olabilir). Kök 400 karakterde kesilir; şık/anahtar dönmez.
+ */
+export async function listExistingStemsByObjective(codes: string[]): Promise<{ objectiveCode: string; stem: string }[]> {
+  const unique = [...new Set(codes.map((code) => code.trim()).filter(Boolean))].slice(0, EXISTING_STEMS_MAX_CODES);
+  if (unique.length === 0) return [];
+  const { data, error } = await getSupabaseAdminClient()
+    .from("crm_question_pool")
+    .select("objective_code, stem:body->>stem")
+    .eq("source", "LLM")
+    .in("status", ["PENDING", "APPROVED"])
+    .in("objective_code", unique)
+    .order("created_at", { ascending: false })
+    .limit(unique.length * EXISTING_STEMS_PER_CODE * 3);
+  if (error) throw dbError(error);
+  const perCode = new Map<string, number>();
+  const out: { objectiveCode: string; stem: string }[] = [];
+  for (const row of (data ?? []) as { objective_code: string | null; stem: string | null }[]) {
+    if (!row.objective_code || !row.stem) continue;
+    const count = perCode.get(row.objective_code) ?? 0;
+    if (count >= EXISTING_STEMS_PER_CODE) continue;
+    perCode.set(row.objective_code, count + 1);
+    out.push({ objectiveCode: row.objective_code, stem: row.stem.slice(0, EXISTING_STEM_MAX_CHARS) });
+  }
+  return out;
+}
+
 /** Onay kuyruğu: bekleyen sorular, en yeni önce. */
 export async function listPendingQuestions(limit = 200, ai?: AiFilter): Promise<PoolQuestion[]> {
   let query = getSupabaseAdminClient().from("crm_question_pool").select(POOL_COLUMNS).eq("status", "PENDING");

@@ -30,6 +30,11 @@ göndermediği için korunur, kazanım değişirse panel tetikleyicisi yeniden h
 Denetim kaydı `QUESTION_TOPIC_SET` (yeni + önceki konu). Yalnız YKS + panelde satırı olan onaylı soru. Sorgular yerel PostgREST'te
 sınandı; tarayıcı turu yapılmadı.
 
+## Önceki kökler ucu (04.12)
+`GET /api/cron/question-pool?objective_codes=a,b` (CRON_SECRET): verilen kodlardaki bekleyen + onaylı LLM soru kökleri (kod başına
+en yeni 20, en çok 20 kod, kök 400 karakter; şık/anahtar YOK). Üretici (`edoras-soru-havuzu` `llm/existing.ts`) aynı kazanımın
+ikinci gecesinde bunları modele "tekrar etme" diye verir. Eski CRM'de uç yok → üretici 405'i yutar, bugünkü gibi üretir.
+
 ## Yayın sırası (program)
 
 1. Üretici push (program gönderen sürüm; eski CRM fazla alanı yok sayar).

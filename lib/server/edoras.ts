@@ -712,7 +712,13 @@ export async function findEdorasObjectiveCandidates(code: string): Promise<Objec
 
 export type EdorasMiniTestQuestion = {
   crm_question_id: string;
-  objective_id: number;
+  /** Boş = kazanımı güvenle eşleşmeyen AIG sorusu; o zaman `topic_id` dolu gelir (`AIG_TOPIC_MAP`). */
+  objective_id: number | null;
+  /**
+   * Panel migration 478. Verilmezse panel tetikleyicisi kazanımın konu bağından seçer; verilirse aynen yazılır
+   * (kazanımsız AIG sorusu). Alan hiç gönderilmezse yeniden onayda paneldeki konu korunur.
+   */
+  topic_id?: number;
   /** Panel migration 384: NOT NULL. Düello ve Mini Test öğrencinin kurum programıyla süzer. */
   program: QuestionProgram;
   subject: string;

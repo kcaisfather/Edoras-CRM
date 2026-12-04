@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
 import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
+import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import type { IngestBatchInput, QuestionDecisionInput } from "@/lib/domain/question-pool/schemas";
 import {
@@ -186,6 +187,7 @@ export type PanelTransfer = "transferred" | "ambiguous" | "not_found";
 /**
  * Eşleşmeyen soru onaylı kalır ama panele gitmez. `meta` (dayanak soru, çeldirici kökenleri) panele HİÇ gitmez.
  * Sınav üreticiden gelir (`row.program`): adaylar onunla süzülür ve panele aynen yazılır; CRM sınavı tahmin etmez.
+ * Kazanımı eşleşmeyen ÖSYM AIG kodu konusu biliniyorsa (`AIG_TOPIC_MAP`) kazanımsız, konulu aktarılır (04.12).
  */
 async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const subject = resolvePoolSubject(row.subject, row.objective_code);
@@ -195,10 +197,12 @@ async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const match = mappedId
     ? ({ kind: "matched", objectiveId: mappedId } as const)
     : matchPoolObjective(subject, await findEdorasObjectiveCandidates(row.objective_code), row.program);
-  if (match.kind !== "matched") return match.kind;
+  const topicOnly = match.kind !== "matched" && row.program === "yks" ? AIG_TOPIC_MAP.get(row.objective_code) : undefined;
+  if (match.kind !== "matched" && topicOnly === undefined) return match.kind;
   await upsertEdorasMiniTestQuestion({
     crm_question_id: row.id,
-    objective_id: match.objectiveId,
+    objective_id: match.kind === "matched" ? match.objectiveId : null,
+    ...(topicOnly !== undefined ? { topic_id: topicOnly } : {}),
     program: row.program,
     subject,
     stem: row.body.stem,

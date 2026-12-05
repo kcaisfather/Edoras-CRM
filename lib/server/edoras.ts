@@ -719,6 +719,8 @@ export type EdorasMiniTestQuestion = {
    * (kazanımsız AIG sorusu). Alan hiç gönderilmezse yeniden onayda paneldeki konu korunur.
    */
   topic_id?: number;
+  /** Panel migration 480: aynı AIG kalıbının ortak anahtarı (`variantGroupOf`); LLM sorusunda null. */
+  variant_group: string | null;
   /** Panel migration 384: NOT NULL. Düello ve Mini Test öğrencinin kurum programıyla süzer. */
   program: QuestionProgram;
   subject: string;

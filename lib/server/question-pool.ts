@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
 import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
+import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
 import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
@@ -312,6 +313,7 @@ async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
     crm_question_id: row.id,
     objective_id: match.kind === "matched" ? match.objectiveId : null,
     ...(topicOnly !== undefined ? { topic_id: topicOnly } : {}),
+    variant_group: variantGroupOf(row.source, row.model),
     program: row.program,
     subject,
     stem: row.body.stem,

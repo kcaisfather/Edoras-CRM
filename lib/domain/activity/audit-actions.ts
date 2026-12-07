@@ -32,8 +32,8 @@ export const AUDIT_ACTIONS = [
   "CAMPAIGN_CODE_CREATED",
   "CAMPAIGN_CODE_DISABLED",
   "CAMPAIGN_CODE_ENABLED",
-  // AI Koç web ödemesi "iade edildi" işaretlendi (Edoras 420 `individual_refund_web_payment`; iade PayTR'de elle): sipariş
-  // numarası + erişim kapandı mı yazılır; ödeyenin adı / e-postası / telefonu yazılmaz.
+  // AI Koç web ödemesine iade kaydedildi (Edoras 420 / 485 `individual_refund_web_payment`; iade PayTR'de elle): sipariş
+  // numarası + tutar + erişim kapandı mı yazılır; ödeyenin adı / e-postası / telefonu yazılmaz.
   "WEB_PAYMENT_REFUND_MARKED",
   // Bireysel → Kullanıcı ara (G9): mağaza aboneliği panelin bireysel sunucusundan yeniden çekildi (kayıt = abonelik
   // kimliği; ayrıntı yalnız sonuç + durum) / bireysel hesap silindi (kayıt = Edoras kullanıcı kimliği; ayrıntı yalnız

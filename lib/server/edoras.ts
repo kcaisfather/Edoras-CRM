@@ -54,6 +54,7 @@ import {
 import {
   withoutTakeover,
   type PeriodChainRow,
+  type RefundInput,
   type StudentNameRow,
   type WebPaymentRow,
   type WebPaymentRow420,
@@ -1097,9 +1098,9 @@ export async function getEdorasCampaignCodesByIds(ids: string[]): Promise<Edoras
 // (`user_id` indeksiyle; `subscription_id` üzerinde indeks yok). Yazma YALNIZ iade fonksiyonu (satırı CRM yazmaz).
 
 // Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar). İkincisi 421'in iki sütunu (MS6 devir)
-// olmadan: 421 uygulanmadan sütun yok → 42703; o zaman 420 sütunlarıyla yeniden okunur, devir alanları boş kalır.
+// ve 485'in iade tutarı olmadan: sütun yok → 42703; o zaman 420 sütunlarıyla yeniden okunur, bu alanlar boş kalır.
 const WEB_PAYMENT_COLUMNS =
-  "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by, takeover_at, refund_suggested_kurus";
+  "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by, takeover_at, refund_suggested_kurus, refunded_kurus";
 const WEB_PAYMENT_COLUMNS_420 =
   "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by";
 
@@ -1177,13 +1178,16 @@ export async function listEdorasPaidWebPaymentChains(userIds: string[]): Promise
 }
 
 /**
- * "İade edildi" işareti (420 `individual_refund_web_payment`, kilitli): ödeme `refunded` olur, bağlı AI Koç dönemi HEMEN
- * kapanır. Ham jsonb döner (lib/domain/individual/web-payments.ts → parseRefundResult).
+ * İade işareti (420 / 485 `individual_refund_web_payment`, kilitli): tutar kaydedilir; tam iadede ya da ekip "kapansın"
+ * dediğinde ödeme `refunded` olur ve bağlı AI Koç dönemi HEMEN kapanır. Ham jsonb döner (lib/domain/individual/web-payments.ts → parseRefundResult).
  */
-export async function refundEdorasWebPayment(orderId: string, actor: string): Promise<unknown> {
+export async function refundEdorasWebPayment(orderId: string, actor: string, input: RefundInput): Promise<unknown> {
   const { data, error } = await getEdorasAdminClient().rpc("individual_refund_web_payment", {
     p_order_id: orderId,
     p_actor: actor,
+    p_amount_kurus: input.amountKurus,
+    p_close_access: input.closeAccess,
+    p_previous_kurus: input.previousKurus,
   });
   if (error) throw dbError(error);
   return data;
@@ -1461,9 +1465,9 @@ export async function getEdorasSubscriptionOwner(subscriptionId: string): Promis
   return row ? { ...row, claimed_user_id: null } : null;
 }
 
-// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar). İkincisi 421'in devir sütunu olmadan.
+// Tek literal (birleştirilmiş dize supabase-js'in sütun tipi çözümlemesini bozar). İkincisi 421'in devir ve 485'in iade tutarı sütunu olmadan.
 const USER_WEB_PAYMENT_COLUMNS =
-  "provider_order_id, product_id, months, amount_kurus, status, settle_outcome, period_end, paid_at, refunded_at, created_at, takeover_at";
+  "provider_order_id, product_id, months, amount_kurus, status, settle_outcome, period_end, paid_at, refunded_at, created_at, takeover_at, refunded_kurus";
 const USER_WEB_PAYMENT_COLUMNS_420 =
   "provider_order_id, product_id, months, amount_kurus, status, settle_outcome, period_end, paid_at, refunded_at, created_at";
 

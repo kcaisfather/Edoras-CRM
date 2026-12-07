@@ -3,15 +3,20 @@ import { toCsv } from "@/lib/utils/csv";
 import {
   WEB_PAYMENT_EXCEL_HEADER,
   buildWebPayments,
+  canKeepAccess,
   countWebPaymentStates,
+  defaultRefundKurus,
   filterWebPayments,
   formatIstanbulDateTime,
   formatPayerPhone,
   isWellFormedWebOrderId,
   isWebPaymentFilter,
   kurusToExcel,
+  parseRefundAmount,
   parseRefundResult,
+  refundInputSchema,
   refundOutcomeMessage,
+  refundableKurus,
   resolveWebPaymentMonth,
   splitVatIncluded,
   studentNameByUser,
@@ -45,6 +50,7 @@ const row = (over: Partial<WebPaymentRow> = {}): WebPaymentRow => ({
   paid_at: "2026-11-19T11:05:00Z",
   refunded_at: null,
   refunded_by: null,
+  refunded_kurus: null,
   takeover_at: null,
   refund_suggested_kurus: null,
   ...over,
@@ -199,7 +205,7 @@ describe("buildWebPayments", () => {
     // Devir yoksa sütunda değer olsa bile gösterilmez (yalnız 421 fonksiyonu ikisini birlikte yazar).
     expect(plain).toMatchObject({ state: "granted", takeoverAt: null, refundSuggestedKurus: null });
 
-    const { takeover_at: _t, refund_suggested_kurus: _r, ...old } = row();
+    const { takeover_at: _t, refund_suggested_kurus: _r, refunded_kurus: _k, ...old } = row();
     expect(withoutTakeover(old)).toEqual(row());
   });
 
@@ -258,6 +264,7 @@ describe("muhasebe dosyası (Excel)", () => {
       "Hak verildi",
       "",
       "",
+      "",
     ]);
   });
 
@@ -277,7 +284,7 @@ describe("muhasebe dosyası (Excel)", () => {
       []
     );
     const cells = webPaymentExcelRow(refunded);
-    expect(cells.slice(7)).toEqual(["AI Koç · 3 ay", "900,00", 20, "750,00", "150,00", "450,00", "İade edildi", "20.11.2026 10:00", ""]);
+    expect(cells.slice(7)).toEqual(["AI Koç · 3 ay", "900,00", 20, "750,00", "150,00", "450,00", "İade edildi", "20.11.2026 10:00", "", ""]);
   });
 
   it("MS6 devri: durum 'İade gerekir', önerilen iade son sütunda", () => {
@@ -288,7 +295,7 @@ describe("muhasebe dosyası (Excel)", () => {
     );
     const cells = webPaymentExcelRow(taken);
     expect(cells).toHaveLength(WEB_PAYMENT_EXCEL_HEADER.length);
-    expect(cells.slice(-3)).toEqual(["İade gerekir", "", "280,00"]);
+    expect(cells.slice(-4)).toEqual(["İade gerekir", "", "280,00", ""]);
   });
 
   it("ödeyen adı formül gibi başlasa da dosyada metin kalır (csv kaçışı)", () => {
@@ -329,5 +336,55 @@ describe("iade işareti sonucu", () => {
     expect(refundOutcomeMessage({ outcome: "already_refunded", accessClosed: false }).tone).toBe("info");
     expect(refundOutcomeMessage({ outcome: "not_paid", accessClosed: false }).tone).toBe("error");
     expect(refundOutcomeMessage({ outcome: "unknown_order", accessClosed: false }).text).toBe("Bu sipariş numarasıyla bir ödeme bulunamadı.");
+  });
+});
+
+describe("kısmi iade (KI1, panel 485)", () => {
+  const build = (over: Partial<WebPaymentRow> = {}) => buildWebPayments([row(over)], new Map(), [])[0];
+
+  it("tutar: virgüllü ve binlik noktalı yazım kuruşa; sıfır, eksi ve bozuk değer reddedilir", () => {
+    expect(parseRefundAmount("350")).toBe(35_000);
+    expect(parseRefundAmount(" 350,5 ")).toBe(35_050);
+    expect(parseRefundAmount("1.250,07")).toBe(125_007);
+    for (const bad of ["", "0", "0,00", "-5", "12,345", "12.5", "abc", "1,2,3"]) expect(parseRefundAmount(bad)).toBeNull();
+  });
+
+  it("kalan: fiilen çekilen tutar eksi kaydedilen; çekilen bilinmiyorsa satış fiyatı", () => {
+    expect(refundableKurus(build({ paid_total_kurus: 36_500 }))).toBe(36_500);
+    expect(refundableKurus(build({ paid_total_kurus: null }))).toBe(35_000);
+    expect(refundableKurus(build({ refunded_kurus: 10_000 }))).toBe(25_000);
+  });
+
+  it("hazır tutar: devirde önerilen (kalanı aşmaz), yoksa kalanın tamamı", () => {
+    expect(defaultRefundKurus(build())).toBe(35_000);
+    const taken = { takeover_at: "2026-11-25T09:00:00Z", refund_suggested_kurus: 28_000 };
+    expect(defaultRefundKurus(build(taken))).toBe(28_000);
+    expect(defaultRefundKurus(build({ ...taken, refunded_kurus: 20_000 }))).toBe(15_000);
+  });
+
+  it("erişim seçimi yalnız süren hakta ve kalandan az tutarda sorulur", () => {
+    expect(canKeepAccess(build(), 10_000)).toBe(true);
+    expect(canKeepAccess(build(), 35_000)).toBe(false);
+    expect(canKeepAccess(build(), null)).toBe(false);
+    expect(canKeepAccess(build({ subscription_id: null }), 10_000)).toBe(false);
+    expect(canKeepAccess(build({ settle_outcome: "amount_mismatch" }), 10_000)).toBe(false);
+    expect(canKeepAccess(build({ takeover_at: "2026-11-25T09:00:00Z" }), 10_000)).toBe(false);
+  });
+
+  it("açık kalan kısmi iade: durum 'Hak verildi' kalır, tutar listede ve dosyada görünür", () => {
+    const partial = build({ refunded_kurus: 10_000, refunded_at: "2026-11-20T07:00:00Z" });
+    expect(partial).toMatchObject({ status: "paid", state: "granted", refundedKurus: 10_000 });
+    expect(webPaymentExcelRow(partial).slice(-4)).toEqual(["Hak verildi", "20.11.2026 10:00", "", "100,00"]);
+  });
+
+  it("istek gövdesi ve yeni sonuçlar", () => {
+    expect(refundInputSchema.safeParse({ amountKurus: 100, closeAccess: false, previousKurus: 0 }).success).toBe(true);
+    expect(refundInputSchema.safeParse({ amountKurus: 0, closeAccess: false, previousKurus: 0 }).success).toBe(false);
+    expect(refundInputSchema.safeParse({ amountKurus: 100.5, closeAccess: true, previousKurus: 0 }).success).toBe(false);
+    expect(refundInputSchema.safeParse({ amountKurus: 100 }).success).toBe(false);
+    expect(parseRefundResult({ outcome: "partially_refunded", access_closed: false })).toEqual({ outcome: "partially_refunded", accessClosed: false });
+    expect(refundOutcomeMessage({ outcome: "partially_refunded", accessClosed: false }).tone).toBe("success");
+    expect(refundOutcomeMessage({ outcome: "changed", accessClosed: false }).tone).toBe("error");
+    expect(refundOutcomeMessage({ outcome: "invalid_amount", accessClosed: false }).tone).toBe("error");
   });
 });

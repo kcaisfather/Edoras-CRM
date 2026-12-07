@@ -14,7 +14,7 @@ import type { AiCostReport } from "@/lib/domain/individual/ai-cost";
 import type { SchoolAiCoachReport } from "@/lib/domain/individual/school-ai-coach";
 import type { SchoolMergeInput, SchoolReportList } from "@/lib/domain/individual/school-reports";
 import type { UserLookupResult } from "@/lib/domain/individual/user-lookup";
-import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
+import type { RefundInput, RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web-payments";
 
 /**
  * Bireysel (B2C) uçları — hepsi yalnız ADMIN. Veri Edoras'ta (panel migration 418 / 420 / 421).
@@ -24,7 +24,7 @@ import type { RefundResult, WebPaymentFilter } from "@/lib/domain/individual/web
  *   GET  /api/individual/channel-report?from&to  → ChannelReport
  *   GET  /api/individual/web-payments?month      → WebPaymentList (AI Koç web ödemeleri, en yeni üstte)
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
- *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult ("İade edildi" işareti)
+ *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult (RefundInput; tam ya da kısmi iade işareti)
  *   GET  /api/individual/store-subscriptions?group&platform&sandbox&page → StoreSubscriptionList (salt okunur)
  *   POST /api/individual/users { q }                → UserLookupResult (Kullanıcı ara; arama değeri gövdede — L11)
  *   GET  /api/individual/users?userId               → UserLookupResult (kart / seçim / bulunamadı)
@@ -79,8 +79,8 @@ export const individualApi = {
       `/api/individual/users/${encodeURIComponent(userId)}/subscriptions/${encodeURIComponent(subscriptionId)}/revoke-gift`,
       { method: "POST", body: input }
     ),
-  markWebPaymentRefunded: (orderId: string) =>
-    apiRequest<RefundResult>(`/api/individual/web-payments/${encodeURIComponent(orderId)}/refund`, { method: "POST" }),
+  markWebPaymentRefunded: (orderId: string, input: RefundInput) =>
+    apiRequest<RefundResult>(`/api/individual/web-payments/${encodeURIComponent(orderId)}/refund`, { method: "POST", body: input }),
   /** Muhasebe dosyası (Blob, Excel TR CSV). Hata gövdesi { error: { code } } ise ApiError olarak atılır. */
   exportWebPayments: async (month: string, state: WebPaymentFilter): Promise<Blob> => {
     const res = await fetch(

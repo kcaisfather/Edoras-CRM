@@ -37,7 +37,14 @@ function StatusCell({ payment }: { payment: WebPayment }) {
               : t("outcomes.unknown")}
         </span>
       ) : null}
-      {payment.state === "refunded" && payment.refundedAt ? (
+      {payment.refundedKurus ? (
+        <span className="block text-xs font-medium tabular-nums">
+          {payment.state === "refunded"
+            ? t("refundedAmount", { amount: formatKurus(payment.refundedKurus) })
+            : t("partialAmount", { amount: formatKurus(payment.refundedKurus) })}
+        </span>
+      ) : null}
+      {payment.refundedAt ? (
         <span className="block text-xs text-muted-foreground">
           {t("refundedOn", { date: formatTimestampDay(payment.refundedAt), by: payment.refundedBy ?? "—" })}
         </span>

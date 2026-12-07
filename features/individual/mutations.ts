@@ -8,6 +8,7 @@ import type {
   IndividualUserDeleteInput,
 } from "@/lib/domain/individual/schemas";
 import type { SchoolMergeInput } from "@/lib/domain/individual/school-reports";
+import type { RefundInput } from "@/lib/domain/individual/web-payments";
 import { individualApi } from "./api";
 import { individualKeys } from "./queries";
 
@@ -30,10 +31,14 @@ export function useSetCampaignCodeDisabled() {
   });
 }
 
-/** "İade edildi olarak işaretle": liste (durum + dönem sayıları) yenilenir. */
+/** İade kaydı (tam ya da kısmi): liste (durum + dönem sayıları) yenilenir. */
 export function useMarkWebPaymentRefunded() {
   const invalidate = useInvalidateIndividual();
-  return useMutation({ mutationFn: (orderId: string) => individualApi.markWebPaymentRefunded(orderId), onSuccess: invalidate });
+  return useMutation({
+    mutationFn: ({ orderId, input }: { orderId: string; input: RefundInput }) => individualApi.markWebPaymentRefunded(orderId, input),
+    // "changed" (arada başka iade) de listeyi yeniler; başarı yolu bunu zaten yapar.
+    onSuccess: invalidate,
+  });
 }
 
 /** "Mağazadan yeniden çek": açık kart (ve mağaza sekmesi) yeniden okunur. */

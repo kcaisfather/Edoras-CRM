@@ -60,16 +60,24 @@ Panel tarafı: YKS `supabase/migrations/420_individual_web_payments.sql`, kurall
   bağlı ödemeler (200'erli, `user_id` indeksiyle — `subscription_id`'de indeks yok; zincir aynı kişinin ödemeleridir).
 - **Muhasebe dosyası (Excel):** `GET /api/individual/web-payments/export?month&state` → Excel TR CSV (`;` + BOM, `toCsv`),
   ekrandaki süzgeçle; bir ödeme bir satır: tarih, sipariş no, ödeyen ad / e-posta / telefon (boşluklu, baştaki 0 kalsın) /
-  il / ilçe, ürün, KDV dahil, KDV oranı, net, KDV, çekilen, durum, iade tarihi, **önerilen iade** (yalnız mağazaya devirde). KDV ayrımı KDV dahil fiyattan, satış anındaki
+  il / ilçe, ürün, KDV dahil, KDV oranı, net, KDV, çekilen, durum, iade tarihi, **önerilen iade** (yalnız mağazaya devirde), iade edilen. KDV ayrımı KDV dahil fiyattan, satış anındaki
   oranla: **`splitVatIncluded` panelle BİREBİR** (`lib/domain/individual/web-payments.ts` ↔ panel `lib/individual-billing.ts`;
   testler aynı örnekler: 35 000 → 29 167 + 5 833, 90 000 → 75 000 + 15 000).
-- **"İade edildi olarak işaretle"** (yalnız `paid` satır): onay penceresi — iade PayTR panelinden ELLE yapılır; işaret
-  öğrencinin AI Koç dönemini HEMEN kapatır; aynı döneme bağlı (süre uzatan) DİĞER ödenmiş ödeme sayısı yazılır (onların da
-  süresi biter); hak verilmemiş satırda "erişim değişmez"; "Parayı PayTR panelinden iade ettim" kutusu işaretlenmeden düğme
-  açılmaz. `POST /api/individual/web-payments/{orderId}/refund` → `individual_refund_web_payment(order, CRM e-postası)` →
-  `{ outcome: refunded | already_refunded | not_paid | unknown_order, accessClosed }`, ekranda Türkçe bildirim
-  (`refundOutcomeMessage`). İşlem kaydı yalnız `refunded`'da: `WEB_PAYMENT_REFUND_MARKED`, tür `web_payment`, etiket = sipariş
-  no, ayrıntı yalnız `accessClosed` (ödeyenin / öğrencinin kişisel verisi yazılmaz). Geri alma yok.
+- **"İade kaydet"** (yalnız `paid` satır; kısmi iade KI1, 07.12, panel migration **485**): iade PayTR panelinden ELLE yapılır,
+  burada tutar yazılır. Tutar hazır gelir (kalan = çekilen − kayıtlı; mağazaya devirde önerilen iade). Kalanın tamamı →
+  ödeme `refunded`, dönem HEMEN kapanır. Daha azı ve ödeme süren hak vermişse ekip **"Açık kalsın / Kapansın"** seçer
+  (önceden seçili değil); açık kalırsa ödeme `paid` kalır, satırda "Kısmi iade: ₺X", sonraki iade birikir. Hak verilmeyen /
+  devredilen ödemede seçim yok (kayıt `refunded` yapar). Dönem kapanacaksa aynı döneme bağlı diğer ödemeler yazılır;
+  "Bu tutarı PayTR panelinden iade ettim" kutusu şart. `POST /api/individual/web-payments/{orderId}/refund`
+  `{ amountKurus, closeAccess, previousKurus }` → `individual_refund_web_payment` (5 parametre) → `{ outcome: refunded |
+  partially_refunded | already_refunded | not_paid | unknown_order | invalid_amount | changed, accessClosed }`.
+  `previousKurus` tutmazsa `changed` (çift tık / iki sekme). İşlem kaydı `refunded` ve `partially_refunded`'da:
+  `WEB_PAYMENT_REFUND_MARKED`, ayrıntı `accessClosed` + `refundedTl`. Geri alma yok. Kayıtlı tutar listede, Excel'de
+  ("İade edilen (TL)", son sütun) ve kullanıcı arama kartında görünür. 485'ten önce işaretlenenlerde tutar boş.
+  Muhasebe dosyasında KDV / net ayrımı satış tutarındandır; iade düşülmez, ayrı sütundadır.
+  ⚠️ **485 uygulanmadan** iade kaydı çalışmaz (yeni parametreler yok → 503); liste 420 sütunlarıyla okunur ve devir
+  alanları da boş kalır → 485, 421 ile birlikte uygulanmalı. İleride okul payı (%25) raporu yazılırsa `refunded_kurus`
+  düşülmeli (bugün böyle bir rapor yok).
 
 ## Mağaza abonelikleri (`/individual/web-payments?tab=store`)
 

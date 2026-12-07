@@ -345,6 +345,7 @@
       "ai": "AI işlesin",
       "done": "İşlendi",
       "accessClosed": "AI Koç erişimi kapandı",
+      "refundedTl": "İade tutarı (TL)",
       "result": "Sonuç",
       "acknowledgedSubscription": "Etkin hak uyarısı onaylandı"
     }

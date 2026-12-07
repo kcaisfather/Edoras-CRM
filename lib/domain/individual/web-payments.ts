@@ -11,14 +11,17 @@
  *   • MS6 (panel 421): mağaza aboneliği web dönemini devraldıysa ödemede `takeover_at` + kalan gün oranında
  *     `refund_suggested_kurus` vardır → yine "İade gerekir" (önerilen tutarla). 421 uygulanmadan bu iki sütun okunmaz
  *     (sunucu eski sütunlara düşer, değerler null).
+ *   • KI1 (07.12, panel 485): iade kısmi olabilir. İade edilen tutar kaydedilir; kısmi iadede ekip AI Koç açık mı kalsın
+ *     seçer (yalnız hak verilmiş, döneme bağlı ödemede). Açık kalırsa ödeme `paid` kalır, satır "Kısmi iade" tutarını gösterir.
  *
  * ⚠️ Panel kopyaları (panelde değişirse burası da değişir):
  *   - `splitVatIncluded` ↔ panel `lib/individual-billing.ts` splitVatIncluded (testler aynı örnekleri kullanır:
  *     web-payments.test.ts ↔ panel scripts/individual-billing.test.ts).
  *   - `isWellFormedWebOrderId` ↔ panel `lib/individual-web-payment.ts` (420 `provider_order_id` kısıtı).
  *   - Durum / sonuç değerleri ↔ 420 `individual_web_payments.status` + `settle_outcome` kısıtları ve
- *     `individual_refund_web_payment` dönüşü; devir ↔ 421 `individual_apply_store_subscription` (MS6).
+ *     `individual_refund_web_payment` dönüşü (485: tutar + erişim seçimi); devir ↔ 421 `individual_apply_store_subscription` (MS6).
  */
+import { z } from "zod";
 import { addMonthsKey, isMonthKey, monthOfDay } from "@/lib/domain/costs/months";
 import { todayIso } from "@/lib/domain/institutions/rules";
 import type { CsvCell } from "@/lib/utils/csv";
@@ -140,18 +143,20 @@ export interface WebPaymentRow {
   paid_at: string | null;
   refunded_at: string | null;
   refunded_by: string | null;
+  /** 485 (KI1): PayTR'den iade edilen toplam, kuruş; kayıtsızsa ya da 485 yoksa null. */
+  refunded_kurus: number | null;
   /** 421 (MS6): mağaza aboneliği bu ödemenin dönemini devraldığı an; 421 yoksa ya da devir yoksa null. */
   takeover_at: string | null;
   /** 421 (MS6): kullanılmayan gün oranında önerilen iade, kuruş; 421 yoksa ya da devir yoksa null. */
   refund_suggested_kurus: number | null;
 }
 
-/** 421 sütunları olmadan okunan satır (panel 421 uygulanmadan önce). */
-export type WebPaymentRow420 = Omit<WebPaymentRow, "takeover_at" | "refund_suggested_kurus">;
+/** 421 + 485 sütunları olmadan okunan satır (o migration'lar uygulanmadan önce). */
+export type WebPaymentRow420 = Omit<WebPaymentRow, "takeover_at" | "refund_suggested_kurus" | "refunded_kurus">;
 
-/** 421 yokken okunan satıra devir alanlarını boş ekler. */
+/** 421 / 485 yokken okunan satıra devir ve iade tutarı alanlarını boş ekler. */
 export function withoutTakeover(row: WebPaymentRow420): WebPaymentRow {
-  return { ...row, takeover_at: null, refund_suggested_kurus: null };
+  return { ...row, takeover_at: null, refund_suggested_kurus: null, refunded_kurus: null };
 }
 
 /** Edoras `students` satırı (ad için). */
@@ -238,6 +243,7 @@ export function buildWebPayments(
         otherPaidOnPeriod: others,
         refundedAt: row.refunded_at,
         refundedBy: row.refunded_by,
+        refundedKurus: row.refunded_kurus ?? null,
         takeoverAt: row.takeover_at,
         refundSuggestedKurus: row.takeover_at ? row.refund_suggested_kurus : null,
       };
@@ -311,6 +317,7 @@ export const WEB_PAYMENT_EXCEL_HEADER = [
   "Durum",
   "İade tarihi",
   "Önerilen iade (TL)",
+  "İade edilen (TL)",
 ] as const;
 
 /**
@@ -337,6 +344,7 @@ export function webPaymentExcelRow(p: WebPayment): CsvCell[] {
     WEB_PAYMENT_STATE_LABELS[p.state],
     formatIstanbulDateTime(p.refundedAt),
     kurusToExcel(p.refundSuggestedKurus),
+    kurusToExcel(p.refundedKurus),
   ];
 }
 
@@ -347,10 +355,56 @@ export function webPaymentExportFilename(month: string, filter: WebPaymentFilter
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// İade işareti (420 `individual_refund_web_payment` dönüşü)
+// İade işareti (420 / 485 `individual_refund_web_payment`)
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const REFUND_OUTCOMES = ["refunded", "already_refunded", "not_paid", "unknown_order"] as const;
+/** İade edilebilecek kalan tutar: fiilen çekilen (bilinmiyorsa satış fiyatı) eksi daha önce kaydedilen. */
+export function refundableKurus(p: Pick<WebPayment, "amountKurus" | "paidTotalKurus" | "refundedKurus">): number {
+  return Math.max(0, (p.paidTotalKurus ?? p.amountKurus) - (p.refundedKurus ?? 0));
+}
+
+/** Pencerede hazır gelen tutar: mağazaya devirde önerilen iade (kalanı aşmaz), yoksa kalanın tamamı. */
+export function defaultRefundKurus(
+  p: Pick<WebPayment, "amountKurus" | "paidTotalKurus" | "refundedKurus" | "takeoverAt" | "refundSuggestedKurus">
+): number {
+  const rest = refundableKurus(p);
+  const suggested = p.takeoverAt ? p.refundSuggestedKurus : null;
+  return suggested && suggested > 0 ? Math.min(suggested, rest) : rest;
+}
+
+/** "350", "350,5", "1.250,00" → kuruş. Boş, sıfır, eksi ya da okunamayan → null. Kayan nokta yok. */
+export function parseRefundAmount(text: string): number | null {
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d{1,7})(?:,(\d{1,2}))?$/.exec(text.trim());
+  if (!m) return null;
+  const kurus = Number(m[1].replaceAll(".", "")) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  return kurus > 0 ? kurus : null;
+}
+
+/**
+ * Ekip "AI Koç açık kalsın / kapansın" seçebilir mi: yalnız tutar kalandan AZ ve ödeme süren bir hak vermişse. Tam iadede
+ * ve hak verilmeyen / mağazaya devredilen ödemede seçim yoktur (işaret ödemeyi `refunded` yapar).
+ */
+export function canKeepAccess(p: Pick<WebPayment, "state" | "hasPeriod" | "amountKurus" | "paidTotalKurus" | "refundedKurus">, amountKurus: number | null): boolean {
+  return p.state === "granted" && p.hasPeriod && amountKurus !== null && amountKurus < refundableKurus(p);
+}
+
+/** `previousKurus` = ekranda görülen "şimdiye kadar iade edilen"; arada değiştiyse veritabanı işlevi reddeder. */
+export const refundInputSchema = z.object({
+  amountKurus: z.number().int().positive().max(100_000_000),
+  closeAccess: z.boolean(),
+  previousKurus: z.number().int().min(0).max(100_000_000),
+});
+export type RefundInput = z.infer<typeof refundInputSchema>;
+
+export const REFUND_OUTCOMES = [
+  "refunded",
+  "partially_refunded",
+  "already_refunded",
+  "not_paid",
+  "unknown_order",
+  "invalid_amount",
+  "changed",
+] as const;
 export type RefundOutcome = (typeof REFUND_OUTCOMES)[number];
 
 export interface RefundResult {
@@ -376,11 +430,17 @@ export function refundOutcomeMessage(result: RefundResult): { tone: RefundTone; 
       return result.accessClosed
         ? { tone: "success", text: "İade edildi olarak işaretlendi. Öğrencinin AI Koç erişimi kapatıldı." }
         : { tone: "success", text: "İade edildi olarak işaretlendi. Açık bir AI Koç dönemi yoktu; erişim değişmedi." };
+    case "partially_refunded":
+      return { tone: "success", text: "Kısmi iade kaydedildi. Öğrencinin AI Koç erişimi açık kaldı." };
     case "already_refunded":
       return { tone: "info", text: "Bu ödeme zaten iade edildi olarak işaretliydi." };
     case "not_paid":
       return { tone: "error", text: "Bu ödeme tamamlanmamış; iade edildi olarak işaretlenemez." };
     case "unknown_order":
       return { tone: "error", text: "Bu sipariş numarasıyla bir ödeme bulunamadı." };
+    case "invalid_amount":
+      return { tone: "error", text: "İade tutarı kalan tutardan büyük olamaz." };
+    case "changed":
+      return { tone: "error", text: "Bu ödemeye arada başka bir iade kaydedildi. Listeyi yenileyip tekrar deneyin." };
   }
 }

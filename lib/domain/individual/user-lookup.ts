@@ -463,6 +463,8 @@ export interface UserWebPaymentRow {
   refunded_at: string | null;
   created_at: string;
   takeover_at?: string | null;
+  /** 485 (KI1): iade edildiği kaydedilen toplam, kuruş; yoksa alan yok. */
+  refunded_kurus?: number | null;
 }
 
 /** Ödenmiş / iade satırlarında Web ödemeleri ekranının durumu; ödenmemişler "Tamamlanmadı" / "Başarısız". */
@@ -478,6 +480,7 @@ export interface UserWebPayment {
   state: UserWebPaymentState;
   periodEnd: string | null;
   refundedAt: string | null;
+  refundedKurus: number | null;
 }
 
 /** Satırlar → kart listesi, en yeni üstte (oluşturma anı). Bilinmeyen durumdaki satır atılır. */
@@ -498,6 +501,7 @@ export function buildUserWebPayments(rows: readonly UserWebPaymentRow[]): UserWe
       state,
       periodEnd: row.period_end,
       refundedAt: row.refunded_at,
+      refundedKurus: row.refunded_kurus ?? null,
     });
   }
   return out.sort((a, b) => {

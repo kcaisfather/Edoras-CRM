@@ -68,6 +68,8 @@ export interface WebPayment {
   otherPaidOnPeriod: number;
   refundedAt: string | null;
   refundedBy: string | null;
+  /** KI1 (panel 485): PayTR'den iade edildiği kaydedilen toplam, kuruş; `status` "paid" ise kısmi iade. */
+  refundedKurus: number | null;
   /** MS6 (panel 421): mağaza aboneliği bu ödemenin dönemini devraldığı an; yoksa null. */
   takeoverAt: string | null;
   /** MS6: kullanılmayan gün oranında önerilen iade, kuruş (yalnız devirde dolu). */

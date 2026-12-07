@@ -34,9 +34,11 @@ import {
   filterWebPayments,
   parseRefundResult,
   studentNameByUser,
+  kurusToExcel,
   webPaymentExcelRow,
   webPaymentExportFilename,
   webPaymentMonthBounds,
+  type RefundInput,
   type RefundResult,
   type WebPaymentFilter,
 } from "@/lib/domain/individual/web-payments";
@@ -200,17 +202,17 @@ export async function buildWebPaymentExport(
  * `refunded` yapar ve bağlı AI Koç dönemini HEMEN kapatır. İşlem kaydı yalnız gerçekten işaretlendiyse yazılır; ödeyenin
  * ve öğrencinin kişisel verisi yazılmaz (yalnız sipariş numarası + erişim kapandı mı).
  */
-export async function markWebPaymentRefunded(orderId: string, staff: StaffContext): Promise<RefundResult> {
+export async function markWebPaymentRefunded(orderId: string, input: RefundInput, staff: StaffContext): Promise<RefundResult> {
   const actor = staff.email ?? staff.fullName ?? staff.userId;
-  const result = parseRefundResult(await refundEdorasWebPayment(orderId, actor));
+  const result = parseRefundResult(await refundEdorasWebPayment(orderId, actor, input));
   if (!result) throw new HttpError(500, "INTERNAL", undefined, "refund:unexpected_result");
-  if (result.outcome === "refunded") {
+  if (result.outcome === "refunded" || result.outcome === "partially_refunded") {
     await recordAudit(staff, {
       action: "WEB_PAYMENT_REFUND_MARKED",
       entityType: "web_payment",
       entityId: orderId,
       entityLabel: orderId,
-      details: { accessClosed: result.accessClosed },
+      details: { accessClosed: result.accessClosed, refundedTl: kurusToExcel(input.amountKurus) },
     });
   }
   return result;

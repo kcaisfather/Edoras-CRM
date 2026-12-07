@@ -346,6 +346,11 @@ function WebPaymentsList({ card }: { card: UserCard }) {
               <TableCell className="text-right tabular-nums">{formatKurus(p.amountKurus)}</TableCell>
               <TableCell>
                 <span className={cn(PILL, PAYMENT_TONE[p.state])}>{t(`states.${p.state}`)}</span>
+                {p.refundedKurus ? (
+                  <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                    {t("refundedAmount", { amount: formatKurus(p.refundedKurus) })}
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="tabular-nums">{p.periodEnd ? formatTimestampDay(p.periodEnd) : "—"}</TableCell>
             </TableRow>

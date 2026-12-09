@@ -8,7 +8,7 @@ import { AlertCircle, ArrowLeft, ExternalLink, FlaskConical, Loader2 } from "luc
 import { Link } from "@/lib/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanel, SidePanelContent, SidePanelDescription, SidePanelFooter, SidePanelHeader, SidePanelTitle } from "@/components/ui/side-panel";
 import { Form } from "@/components/ui/form";
 import { useApiErrorMessage } from "@/lib/hooks/use-api-error-message";
 import { apiErrorCode } from "@/lib/api/errors";
@@ -27,6 +27,28 @@ import { DemoEndField } from "./DemoEndField";
 const EMPTY: NewDemoInput = { institutionName: "", program: "yks", contactName: "", contactPhone: "", contactEmail: "", demoEndsOn: "" };
 
 type Step = "form" | "review" | "done";
+
+/** Taslak: panel kapansa ya da sayfa değişse de yazılanlar kalır (başka ekrandan bilgi kopyalanırken kaybolmasın). */
+const DRAFT_KEY = "edoras-crm:new-demo-draft";
+
+function readDraft(): Partial<NewDemoInput> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as Partial<NewDemoInput>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDraft(values: NewDemoInput | null) {
+  try {
+    if (!values) window.sessionStorage.removeItem(DRAFT_KEY);
+    else window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+  } catch {
+    // Depolama kapalıysa taslak yalnız bellekte kalır.
+  }
+}
 
 /**
  * Yeni demo kurum: form → özet onayı → giriş bilgisi. Onayla birlikte canlı Edoras'ta kurum ve kurum
@@ -61,7 +83,7 @@ export function NewDemoDialog({
   const [step, setStep] = useState<Step>("form");
   const [credentials, setCredentials] = useState<DemoCredentials | null>(null);
 
-  const form = useForm<NewDemoInput>({ resolver: zodResolver(newDemoSchema), defaultValues: { ...EMPTY, ...initial } });
+  const form = useForm<NewDemoInput>({ resolver: zodResolver(newDemoSchema), defaultValues: { ...EMPTY, ...(initial ?? readDraft()) } });
 
   // Önceden doldurulmuş açılış (CRM adayı): her açılışta formu adayın güncel bilgisiyle başlat.
   const initialKey = open && initial ? JSON.stringify(initial) : null;
@@ -69,11 +91,18 @@ export function NewDemoDialog({
     if (initialKey) form.reset({ ...EMPTY, ...(JSON.parse(initialKey) as Partial<NewDemoInput>) });
   }, [initialKey, form]);
 
+  // Taslağı sakla (adaydan açılışta saklanmaz: form adayın bilgisiyle dolar).
+  const watched = useWatch({ control: form.control });
+  useEffect(() => {
+    if (!initial && step !== "done") writeDraft({ ...EMPTY, ...watched });
+  }, [watched, initial, step]);
+
   const close = (next: boolean) => {
     if (!next && create.isPending) return;
     onOpenChange(next);
-    if (!next) {
-      // Kapanış animasyonu bitince temizle.
+    // Kapatınca yazılanlar KALIR; yalnız demo açıldıysa (ya da adaydan açılışta) temizlenir.
+    if (!next && (step === "done" || initial)) {
+      writeDraft(null);
       setTimeout(() => {
         form.reset(EMPTY);
         create.reset();
@@ -88,6 +117,7 @@ export function NewDemoDialog({
       onSuccess: (data) => {
         setCredentials(data);
         setStep("done");
+        writeDraft(null);
         onCreated?.(data);
       },
       onError: (err) => {
@@ -105,17 +135,23 @@ export function NewDemoDialog({
   const today = todayIso();
 
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    // modal={false} + overlay yok: panel açıkken sayfadaki bilgi seçilip kopyalanabilir, dışarı tıklamak paneli kapatmaz.
+    <SidePanel open={open} onOpenChange={close} modal={false}>
+      <SidePanelContent
+        size="lg"
+        overlay={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onFocusOutside={(e) => e.preventDefault()}
+      >
+        <SidePanelHeader>
+          <SidePanelTitle className="flex items-center gap-2">
             <FlaskConical className="h-5 w-5 text-primary" />
             {step === "done" ? t("doneTitle") : t("title")}
-          </DialogTitle>
-          <DialogDescription>
+          </SidePanelTitle>
+          <SidePanelDescription>
             {step === "done" ? t("doneDescription") : (description ?? t("description"))}
-          </DialogDescription>
-        </DialogHeader>
+          </SidePanelDescription>
+        </SidePanelHeader>
 
         {step === "form" ? (
           <Form {...form}>
@@ -176,7 +212,7 @@ export function NewDemoDialog({
 
         {step === "done" && credentials ? <CredentialsPanel credentials={credentials} /> : null}
 
-        <DialogFooter className="gap-2">
+        <SidePanelFooter>
           {step === "form" ? (
             <>
               <Button variant="outline" onClick={() => close(false)}>
@@ -212,8 +248,8 @@ export function NewDemoDialog({
               <Button onClick={() => close(false)}>{tCommon("close")}</Button>
             </>
           ) : null}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SidePanelFooter>
+      </SidePanelContent>
+    </SidePanel>
   );
 }

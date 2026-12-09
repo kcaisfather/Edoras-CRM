@@ -13,6 +13,7 @@ export const institutionKeys = {
   licensePricing: () => [...institutionKeys.all, "license-pricing"] as const,
   panelModules: (id: string) => [...institutionKeys.all, "panel-modules", id] as const,
   messaging: (id: string) => [...institutionKeys.all, "messaging", id] as const,
+  privateLessonCounting: (id: string) => [...institutionKeys.all, "private-lesson-counting", id] as const,
 };
 
 export function useInstitutions() {
@@ -44,6 +45,15 @@ export function useInstitutionMessaging(id: string, enabled = true) {
   return useQuery({
     queryKey: institutionKeys.messaging(id),
     queryFn: ({ signal }) => institutionsApi.messaging(id, signal),
+    enabled: !!id && enabled,
+  });
+}
+
+/** Kurumun birebir sayım modu (hours | records) — "Modüller ve yetkiler" sekmesi. */
+export function useInstitutionPrivateLessonCounting(id: string, enabled = true) {
+  return useQuery({
+    queryKey: institutionKeys.privateLessonCounting(id),
+    queryFn: ({ signal }) => institutionsApi.privateLessonCounting(id, signal),
     enabled: !!id && enabled,
   });
 }

@@ -600,9 +600,11 @@
         "overview": "Genel bakış",
         "staff": "Öğretmen kullanımı",
         "account": "Lisans ve ödeme",
+        "settings": "Modüller ve yetkiler",
         "overviewShort": "Genel",
         "staffShort": "Öğretmenler",
         "accountShort": "Lisans",
+        "settingsShort": "Modüller",
         "attention": "Dikkat gerektiren bilgi var"
       },
       "quick": {
@@ -754,6 +756,35 @@
         "scopeToast": "{name}: velilerle mesajlaşma {scope} olarak ayarlandı.",
         "note": "Edoras panelindeki ayar ekranı ve Yetkiler ile aynı ayarlar; kurum yöneticisi de değiştirebilir. Mobilde birkaç dakika içinde görünür. Kapatılan türdeki eski sohbetler silinmez, salt okunur kalır.",
         "adminOnly": "Mesajlaşma yetkilerini yalnız yöneticiler değiştirebilir."
+      },
+      "privateLessonCounting": {
+        "title": "Birebir sayım modu",
+        "question": "İki ders saatini kapsayan bir birebir kaç ders sayılsın?",
+        "saving": "Kaydediliyor…",
+        "modes": {
+          "hours": {
+            "label": "Ders saati kadar",
+            "description": "Kayıt, zil çizelgesinde kapladığı ders saati kadar sayılır (11:00–12:30 = 2 ders). Varsayılan."
+          },
+          "records": {
+            "label": "Kayıt başına 1",
+            "description": "Süresi ne olursa olsun 1 kayıt = 1 ders."
+          }
+        },
+        "defaultNote": "Varsayılan — bu kurum için ayrıca ayarlanmadı.",
+        "updatedAt": "Son değişiklik: {date}",
+        "updatedBy": "Son değişiklik: {date} · {by}",
+        "byInstitution": "kurum yöneticisi",
+        "confirmTitle": "Sayım modu değişsin mi?",
+        "confirmDescription": "{name} kurumunda birebir dersler artık “{mode}” kuralına göre sayılacak.",
+        "confirmPast": "Geçmiş dersler de yeni kurala göre yeniden sayılır: kalan haklar, profil geçmişi toplamları ve birebir Excel'i değişir.",
+        "confirmQuota": "Tavan (kota) sayıları kendiliğinden dönüşmez; gerekirse kurum yöneticisi Edoras panelinden güncellemelidir.",
+        "confirmMobile": "Mobil uygulamada yeni modu yalnız bu özelliği içeren sürümler uygular; eski sürümler ders saati kadar saymaya devam eder.",
+        "confirmAction": "Modu değiştir",
+        "cancel": "Vazgeç",
+        "changedToast": "Birebir sayım modu “{mode}” olarak değiştirildi.",
+        "note": "Kurum yöneticisi bu ayarı Edoras panelinden de değiştirebilir; son yazan geçerlidir. Yalnız hak sayımını etkiler: yer tutma, çakışma, vekil, puantaj ve yoklama aynı kalır.",
+        "adminOnly": "Sayım modunu yalnız yöneticiler değiştirebilir."
       },
       "unregistered": {
         "title": "CRM kaydı yok",

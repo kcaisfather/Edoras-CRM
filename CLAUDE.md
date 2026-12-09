@@ -30,7 +30,9 @@ Repo: `Desktop/Edoras-CRM` → GitHub `kcaisfather/Edoras-CRM` (`main`).
    gidilir: kurum listesi, kullanım sayıları, demo açarken kurum + dönem + kurum yöneticisi, kurumun panel modülü
    satırı (`institution_panel_modules` upsert — Muhasebe vb. aç/kapa), **mesajlaşma yetkileri** (yalnız ADMIN, yalnız
    `messaging` modülü açıkken: 4 anahtar `institution_feature_settings` upsert + öğretmenin `permission_overrides` içinde
-   yalnız `messaging.parents` — `lib/domain/institutions/messaging-permissions.ts`), **kurum yöneticisi hesapları** (yalnız ADMIN:
+   yalnız `messaging.parents` — `lib/domain/institutions/messaging-permissions.ts`), **birebir sayım modu** (yalnız ADMIN:
+   `institution_feature_settings` → `private_lesson_counting` upsert, `hours | records` —
+   `lib/domain/institutions/private-lesson-counting.ts`), **kurum yöneticisi hesapları** (yalnız ADMIN:
    giriş e-postası = Auth + `profiles.email` birlikte, şifre sıfırlama, o kurumdaki üyeliğin `is_active`'i; telefon / TC
    ile giren hesabın adresi değişmez, süper yöneticiye dokunulmaz — `lib/domain/institutions/edoras-accounts.ts`).
    **Edoras şeması değiştirilmez**; şema gerçeği edoras-admin'dedir (`docs/memory/YKS/data-model.md`).

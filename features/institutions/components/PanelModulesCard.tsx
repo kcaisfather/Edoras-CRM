@@ -37,7 +37,7 @@ export function PanelModulesCard({ institution }: { institution: InstitutionDeta
       ) : !query.data?.length ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {query.data.map((module) => {
             const pending = mutation.isPending && mutation.variables?.key === module.key;
             const inputId = `panel-module-${module.key}`;

@@ -17,6 +17,10 @@ import type {
   MessagingSettingToggleInput,
   TeacherMessagingScopeInput,
 } from "@/lib/domain/institutions/messaging-permissions";
+import type {
+  PrivateLessonCounting,
+  PrivateLessonCountingInput,
+} from "@/lib/domain/institutions/private-lesson-counting";
 import type { DemoCredentials, InstitutionDetail, InstitutionListItem, LicensePricingSettings } from "@/lib/domain/institutions/types";
 
 const base = (id: string) => `/api/institutions/${encodeURIComponent(id)}`;
@@ -50,6 +54,10 @@ export const institutionsApi = {
     apiRequest<MessagingPermissions>(`${base(id)}/messaging`, { method: "PATCH", body: input }),
   setTeacherMessagingScope: (id: string, input: TeacherMessagingScopeInput) =>
     apiRequest<MessagingPermissions>(`${base(id)}/messaging/teachers`, { method: "PATCH", body: input }),
+  privateLessonCounting: (id: string, signal?: AbortSignal) =>
+    apiRequest<PrivateLessonCounting>(`${base(id)}/private-lesson-counting`, { signal }),
+  setPrivateLessonCounting: (id: string, input: PrivateLessonCountingInput) =>
+    apiRequest<PrivateLessonCounting>(`${base(id)}/private-lesson-counting`, { method: "PATCH", body: input }),
   licensePricing: (signal?: AbortSignal) => apiRequest<LicensePricingSettings>("/api/settings/license-pricing", { signal }),
   updateLicensePricing: (input: LicenseListPriceInput) =>
     apiRequest<LicensePricingSettings>("/api/settings/license-pricing", { method: "PUT", body: input }),

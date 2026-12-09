@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",
   "TEACHER_MESSAGING_SCOPE_CHANGED",
+  // Edoras birebir sayım modu (hours | records) kurumda değişti: önceki ve yeni mod yazılır.
+  "PRIVATE_LESSON_COUNTING_CHANGED",
   // Edoras kurum yöneticisi hesabı (kayıt türü kurum): yalnız Edoras kullanıcı kimliği (+ yeni aktiflik) yazılır;
   // eski / yeni e-posta ve şifre yazılmaz.
   "EDORAS_ADMIN_EMAIL_CHANGED",

@@ -120,7 +120,9 @@ migration 300: `panel_modules` katalog (CRM yalnız okur) + `institution_panel_m
 
 ## Mesajlaşma yetkileri — Edoras'a YAZAR (`GET/PATCH /api/institutions/{id}/messaging[/teachers]`, 2026-10-21)
 
-Kurum ayrıntısı yan sütununda Panel modüllerinin altında "Mesajlaşma yetkileri" kartı
+Kurum ayrıntısı → **"Modüller ve yetkiler" sekmesi** (`?tab=settings`; Panel modülleri tam genişlikte 3 sütun, altında
+Mesajlaşma yetkileri + Birebir sayım modu yan yana — 09.12'ye kadar bu kartlar Genel bakışın dar yan sütununda alt alta
+yığılıyor, sütun sayfayı aşağı uzatıyordu) "Mesajlaşma yetkileri" kartı
 (`features/institutions/components/MessagingPermissionsCard.tsx`). **Yalnız kurumda `messaging` modülü AÇIKKEN çizilir**
 (Edoras paneli de modül kapalıyken bu ayarları göstermez); kapalıyken GET boş döner (`moduleEnabled: false`), PATCH
 409 `EDORAS_MODULE_DISABLED`. Edoras panelindeki ayar ekranı (Görev politikası → Mesajlaşma) ve Yetkiler ile AYNI
@@ -138,6 +140,24 @@ satırları yazar — kurum yöneticisi de değiştirebilir, son yazan geçerli.
   değişmediyse kayıt yok). Edoras tarafında iz yok (sütun yok). Sunucu: `lib/server/messaging-permissions.ts` →
   `edoras.ts` `getEdorasMessagingPermissions` / `setEdorasMessagingSetting` / `setEdorasTeacherMessagingScope`.
 - Modül anahtarı değişince kart sorgusu da tazelenir (`useSetPanelModule`). Mobil yetkiyi panelden 3 dk önbellekle okur.
+
+## Birebir sayım modu — Edoras'a YAZAR (`GET/PATCH /api/institutions/{id}/private-lesson-counting`, 2026-12-09)
+
+"2 ders saatini kapsayan birebir kaç ders sayılır?" — `hours` (varsayılan: kapladığı ders saati kadar) | `records`
+(1 kayıt = 1 ders). Kart `PrivateLessonCountingCard.tsx`, "Modüller ve yetkiler" sekmesinde; modülden bağımsız, Edoras'ta
+var olan her kurumda görünür. Edoras (YKS) `lib/private-lesson-counting.ts` ile AYNI satırı yazar:
+`institution_feature_settings` → `private_lesson_counting`, jsonb `{ mode, updated_by: "crm:<ad>", updated_at }`
+(Edoras şeması değişmez). Satır yoksa / bozuksa `hours`; bilinmeyen değer `hours` okunur (`resolvePrivateLessonCounting`).
+
+- Görmek her personel, değiştirmek yalnız ADMIN. Kurum yöneticisi aynı ayarı Edoras panelinden de değiştirebilir, son yazan
+  geçerli. Değişiklik ONAY penceresinden geçer: geçmiş dersler de yeniden sayılır, tavan (kota) kendiliğinden dönüşmez,
+  mobilde yalnız bu özelliği içeren derleme yeni modu uygular (eski derleme saat saymaya devam eder). CRM'de öğrenci
+  etki önizlemesi YOK (Edoras panelinde var) — gerekirse kurum yöneticisinin panelinden bakılır.
+- Edoras panelindeki anahtarı kurum bazında açan `PRIVATE_LESSON_COUNT_MODE_INSTITUTIONS` env'i CRM yazımını ENGELLEMEZ;
+  mod `records` olan kurumda panel anahtarı env'e bakmadan çizilir.
+- İşlem kaydı `PRIVATE_LESSON_COUNTING_CHANGED` (`from`, `to`; mod değişmediyse kayıt yok). Sunucu:
+  `lib/server/private-lesson-counting.ts` → `edoras.ts` `getEdorasPrivateLessonCounting` / `setEdorasPrivateLessonCounting`.
+  Kurallar + test: `lib/domain/institutions/private-lesson-counting.ts`.
 
 ## Kurum yöneticisi hesapları — Edoras'a YAZAR (yalnız ADMIN, 2026-10-12)
 

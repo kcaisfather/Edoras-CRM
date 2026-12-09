@@ -42,6 +42,13 @@ import {
   type ObjectionRow,
 } from "@/lib/domain/question-pool/objections";
 import { QUESTION_PROGRAMS, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import {
+  PRIVATE_LESSON_COUNTING_SETTING_KEY,
+  resolvePrivateLessonCounting,
+  serializePrivateLessonCounting,
+  type PrivateLessonCountMode,
+  type PrivateLessonCounting,
+} from "@/lib/domain/institutions/private-lesson-counting";
 import type { Compensator } from "./compensation";
 
 /**
@@ -486,6 +493,50 @@ export async function setEdorasTeacherMessagingScope(
     if (updateError) throw dbError(updateError);
   }
   return { previous, state: await getEdorasMessagingPermissions(institutionId) };
+}
+
+// ─── Birebir sayım modu (Kurum ayrıntısı → Modüller ve yetkiler; yalnız ADMIN yazar) ───
+
+/**
+ * Kurumun birebir sayım modu (`institution_feature_settings` → `private_lesson_counting`). Satır yoksa `hours`.
+ * Kurum Edoras'ta yoksa 404. Okuma hatası FIRLATILIR: `records` moddaki kurumu hatada `hours` göstermek yanıltırdı.
+ */
+export async function getEdorasPrivateLessonCounting(institutionId: string): Promise<PrivateLessonCounting> {
+  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  const { data, error } = await getEdorasAdminClient()
+    .from("institution_feature_settings")
+    .select("value")
+    .eq("institution_id", institutionId)
+    .eq("setting_key", PRIVATE_LESSON_COUNTING_SETTING_KEY)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  return resolvePrivateLessonCounting(data);
+}
+
+/**
+ * Modu yazar (upsert). `updatedBy` Edoras'taki iz alanıdır (`crm:<ad>`). Şema değişmez: Edoras panelinin kullandığı
+ * satırın aynısı. Dönüş: önceki + yeni durum (işlem kaydı için).
+ */
+export async function setEdorasPrivateLessonCounting(
+  institutionId: string,
+  mode: PrivateLessonCountMode,
+  updatedBy: string
+): Promise<{ previous: PrivateLessonCounting; state: PrivateLessonCounting }> {
+  const previous = await getEdorasPrivateLessonCounting(institutionId);
+  const now = new Date().toISOString();
+  const { error } = await getEdorasAdminClient()
+    .from("institution_feature_settings")
+    .upsert(
+      {
+        institution_id: institutionId,
+        setting_key: PRIVATE_LESSON_COUNTING_SETTING_KEY,
+        value: serializePrivateLessonCounting(mode, { updatedBy, updatedAt: now }),
+        updated_at: now,
+      },
+      { onConflict: "institution_id,setting_key" }
+    );
+  if (error) throw dbError(error);
+  return { previous, state: await getEdorasPrivateLessonCounting(institutionId) };
 }
 
 // ─── Kurum yöneticisi hesapları (Kurum ayrıntısı → Kurum yöneticileri; yalnız ADMIN) ───

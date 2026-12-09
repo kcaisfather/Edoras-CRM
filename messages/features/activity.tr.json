@@ -185,6 +185,7 @@
       "FLASHCARD_DECK_APPROVAL_REVOKED": "Bilgi kartı destesinin onayı geri alındı",
       "MESSAGING_SETTING_CHANGED": "Mesajlaşma ayarı değişti",
       "TEACHER_MESSAGING_SCOPE_CHANGED": "Öğretmenin velilerle mesajlaşma yetkisi değişti",
+      "PRIVATE_LESSON_COUNTING_CHANGED": "Birebir sayım modu değişti",
       "EDORAS_ADMIN_EMAIL_CHANGED": "Kurum yöneticisinin giriş e-postası değişti",
       "EDORAS_ADMIN_PASSWORD_RESET": "Kurum yöneticisinin şifresi sıfırlandı",
       "EDORAS_ADMIN_ACTIVE_CHANGED": "Kurum yöneticisi aktif / pasif yapıldı",

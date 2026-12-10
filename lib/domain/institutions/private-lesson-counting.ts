@@ -56,8 +56,28 @@ export function serializePrivateLessonCounting(
   return { mode, updated_by: audit.updatedBy, updated_at: audit.updatedAt };
 }
 
+/**
+ * `records` modunu bilen ilk mobil derleme (1.6.2 / 41). Eski derlemeler saat saymaya devam eder: veliler panelden
+ * farklı "kalan" görür. Bu yüzden `records`, mağazadaki son derleme (`mobile_app_versions.latest_build`) İKİ
+ * platformda da bu numaraya ulaşmadan AÇILAMAZ (denetim 10.12 D2; eskiden yalnız notta "sürüm ulaşmadan açma").
+ */
+export const RECORDS_MODE_MIN_MOBILE_BUILD = 41;
+const REQUIRED_MOBILE_PLATFORMS = ["android", "ios"] as const;
+
+export function isRecordsModeBlockedByMobile(rows: ReadonlyArray<{ platform: string; latest_build: number | null }>): boolean {
+  return REQUIRED_MOBILE_PLATFORMS.some((platform) => {
+    const row = rows.find((item) => item.platform === platform);
+    return !row || (row.latest_build ?? 0) < RECORDS_MODE_MIN_MOBILE_BUILD;
+  });
+}
+
 /** PATCH /api/institutions/{id}/private-lesson-counting */
 export const privateLessonCountingSchema = z.object({
   mode: z.enum(PRIVATE_LESSON_COUNT_MODES),
+  /**
+   * Onay penceresi açıldığındaki mod. Verilirse ve bu arada (ör. kurum yöneticisi panelden) değiştiyse yazım
+   * reddedilir — panelin "beklenen mod" kuralıyla aynı. Eski istemci göndermez.
+   */
+  expectedMode: z.enum(PRIVATE_LESSON_COUNT_MODES).optional(),
 });
 export type PrivateLessonCountingInput = z.input<typeof privateLessonCountingSchema>;

@@ -107,7 +107,7 @@ export function PrivateLessonCountingCard({ institution }: { institution: Instit
                 if (!pending) return;
                 const mode = pending;
                 mutation.mutate(
-                  { mode },
+                  { mode, expectedMode: state?.mode },
                   {
                     onSuccess: () => {
                       toast.success(t("changedToast", { mode: modeLabel(mode) }));

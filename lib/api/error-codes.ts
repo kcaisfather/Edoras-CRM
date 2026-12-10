@@ -86,6 +86,10 @@ export const API_ERROR_CODES = [
   "KCA_ASSIGNEE_INVALID",
   "KCA_TASK_NOT_REVIEW",
   "KCA_UNAVAILABLE",
+  // Denetim 10.12: D12 gerçek kurumda açılmayan modül; D2 sayım modu — ayar bu arada değişti / mobil derleme eski.
+  "EDORAS_MODULE_SHOWCASE_ONLY",
+  "EDORAS_SETTING_CHANGED",
+  "EDORAS_MOBILE_TOO_OLD",
   // Bilgi kartı destesi: onayda çıkarılan kartlar sonrası en az 4 kart kalmalı.
   "TOO_FEW_CARDS",
   // Onaylı sorunun konusu (lib/server/question-pool.ts → setQuestionTopic, 04.12).

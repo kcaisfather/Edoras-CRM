@@ -5,6 +5,7 @@ import { getEdorasAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError } from "@/lib/api/server";
 import type { AcademicPeriod } from "@/lib/domain/institutions/rules";
 import {
+  isPanelModuleEnableBlocked,
   mergePanelModules,
   type InstitutionPanelModuleRow,
   type PanelModuleCatalogRow,
@@ -349,7 +350,11 @@ export async function setEdorasPanelModule(
   const { data: module, error: moduleError } = await db.from("panel_modules").select("key").eq("key", key).maybeSingle();
   if (moduleError) throw dbError(moduleError);
   if (!module) throw new HttpError(404, "NOT_FOUND");
-  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  const institution = await getEdorasInstitution(institutionId);
+  if (!institution) throw new HttpError(404, "NOT_FOUND");
+  if (isPanelModuleEnableBlocked(key, enabled, institution.name)) {
+    throw new HttpError(409, "EDORAS_MODULE_SHOWCASE_ONLY", undefined, `module:${key}`);
+  }
 
   const { error } = await db
     .from("institution_panel_modules")
@@ -517,6 +522,13 @@ export async function getEdorasPrivateLessonCounting(institutionId: string): Pro
  * Modu yazar (upsert). `updatedBy` Edoras'taki iz alanıdır (`crm:<ad>`). Şema değişmez: Edoras panelinin kullandığı
  * satırın aynısı. Dönüş: önceki + yeni durum (işlem kaydı için).
  */
+/** Mağazadaki son mobil derlemeler (`mobile_app_versions`) — `records` kapısı için. */
+export async function getEdorasMobileLatestBuilds(): Promise<Array<{ platform: string; latest_build: number | null }>> {
+  const { data, error } = await getEdorasAdminClient().from("mobile_app_versions").select("platform, latest_build");
+  if (error) throw dbError(error);
+  return (data ?? []) as Array<{ platform: string; latest_build: number | null }>;
+}
+
 export async function setEdorasPrivateLessonCounting(
   institutionId: string,
   mode: PrivateLessonCountMode,

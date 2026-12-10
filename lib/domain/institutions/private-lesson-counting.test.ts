@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isRecordsModeBlockedByMobile,
   privateLessonCountingSchema,
   resolvePrivateLessonCounting,
   serializePrivateLessonCounting,
@@ -45,5 +46,18 @@ describe("privateLessonCountingSchema", () => {
     expect(privateLessonCountingSchema.safeParse({ mode: "records" }).success).toBe(true);
     expect(privateLessonCountingSchema.safeParse({ mode: "daily" }).success).toBe(false);
     expect(privateLessonCountingSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("isRecordsModeBlockedByMobile (denetim 10.12 D2)", () => {
+  it("iki platformda da latest_build ≥ 41 olmadan records açılamaz", () => {
+    expect(isRecordsModeBlockedByMobile([{ platform: "android", latest_build: 39 }, { platform: "ios", latest_build: 40 }])).toBe(true);
+    expect(isRecordsModeBlockedByMobile([{ platform: "android", latest_build: 41 }, { platform: "ios", latest_build: 40 }])).toBe(true);
+    expect(isRecordsModeBlockedByMobile([{ platform: "android", latest_build: 41 }])).toBe(true);
+    expect(isRecordsModeBlockedByMobile([{ platform: "android", latest_build: 41 }, { platform: "ios", latest_build: 42 }])).toBe(false);
+  });
+  it("şema beklenen modu isteğe bağlı alır", () => {
+    expect(privateLessonCountingSchema.parse({ mode: "records", expectedMode: "hours" })).toEqual({ mode: "records", expectedMode: "hours" });
+    expect(privateLessonCountingSchema.parse({ mode: "hours" })).toEqual({ mode: "hours" });
   });
 });

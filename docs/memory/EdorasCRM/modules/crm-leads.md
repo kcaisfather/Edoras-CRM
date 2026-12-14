@@ -3,6 +3,21 @@
 Ekran: `/crm` (Adaylar), `/crm/analytics`. Uçlar: `/api/crm/leads/**`. Sunucu: `lib/server/crm-leads.ts`, `crm-notes.ts`.
 DB: `crm_leads`, `crm_notes` (migration `crm_leads`).
 
+- **Web sitesi demo / teklif talepleri (2026-12-11):** public `POST /api/public/website-leads` yalnız sunucudaki
+  `WEBSITE_LEAD_INGEST_SECRET` ile kabul edilir ve IP başına oran sınırı uygular. Site sunucusu doğrulanmış formu
+  buraya gönderir. Aday `EDORAS` kaynağı ve `ARANACAK` statüsüyle açılır; talep türü, kampanya kaynağı ve ek alanlar
+  CRM notuna eklenir. `external_submission_id` benzersiz dizini tekrar denemede mükerrer kaydı önler (migration
+  `20261211120000_crm_website_lead_intake`). Her iki Vercel projesinde sunucu env'leri eşleşmeli:
+  CRM'de `WEBSITE_LEAD_INGEST_SECRET`, web sitesinde `CRM_LEAD_INGEST_SECRET` ve isteğe bağlı
+  `CRM_LEAD_INGEST_URL`. Sır tarayıcıya gönderilmez.
+
+- **Web sitesi demo / teklif talepleri (2026-12-11):** public `POST /api/public/website-leads` sadece sunucudaki
+  `WEBSITE_LEAD_INGEST_SECRET` ile kabul edilir; IP başına oran sınırı vardır. Site sunucusu formu doğruladıktan sonra
+  bu uca gönderir. Kayıt `EDORAS` kaynağı ve `ARANACAK` statüsüyle açılır; talep türü, kampanya kaynağı ve ek alanlar
+  CRM notuna yazılır. `external_submission_id` benzersiz dizini tekrar denemede mükerrer adayı önler
+  (migration `20261211120000_crm_website_lead_intake`). Web sitesi Vercel'inde de aynı sır
+  `CRM_LEAD_INGEST_URL` ve `CRM_LEAD_INGEST_SECRET` olarak tanımlanır. Sır yalnız sunucu ortamında kalır.
+
 - Liste: aşama şeridi, özet kartlar, görünümler (bekleyen demo, satış sürecinde, bakiyesi olanlar, demo bitti, yeni kayıtlar,
   olası mükerrer), kaynak süzgeci (`?source=`; "Tümü" menüsünde Görünümler / Durumlar / Kaynaklar tek seçim), ekle (`CrmAddModal`, sağdan panel; Türkiye / İstanbul varsayılan), CSV, toplu işlem (`/api/crm/leads/batch`: durum / sorumlu / sil; satır seçimi masaüstü tablo + mobil kart; başka modülün toplu düğmesi `renderBulkActions` yuvasıyla — "Seçilenleri soğuk listeye taşı").
 - Satır arayüzü: **StatusDropdown** (satır içi statü; `lib/domain/crm/status-change.ts` + `features/crm/useLeadStatusUpdate.ts`, aynı PATCH ucu — Teklif verildi: sonraki arama + teklif tutarı ZORUNLU (> 0, temsilci de girer), Satış olmadı: kayıp nedeni ZORUNLU (satır içi pencerede; formda hâlâ "Belirtilmedi" olabilir) + sonraki arama, Satış oldu: **satış penceresi** (`LeadSaleDialog`) + devir notu; basit statülerde ~5 sn "Geri al"; kayıp ayrıntısı, satış tarihi, offer_by/sold_by sunucuda), tek **İşlemler** menüsü (`CrmRowActionsMenu`: Düzenle, Not, Görev ata, Arama listesine ekle, Soğuk listeye taşı (müşteri değilse), Tahsilat, Fatura kes, Anket gönder, İletişim, Demo aç / Kuruma bağla, Şikâyet), **aday paneli** (`CrmLeadSheet`, sağdan, doğrudan düzenleme: satıra tıklama ya da "Düzenle" → `?lead=`; ayrı düzenleme penceresi yok; form `crm-edit/*`, salt okunur bölümler `lead-sheet/*`; kaydedilmemiş değişiklikle kapatınca onay).

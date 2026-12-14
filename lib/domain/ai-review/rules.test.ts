@@ -102,6 +102,7 @@ describe("parseAiFilter", () => {
     expect(parseAiFilter("BELIRSIZ")).toBe("BELIRSIZ");
     expect(parseAiFilter("ONAY")).toBe("ONAY");
     expect(parseAiFilter("NONE")).toBe("NONE");
+    expect(parseAiFilter("BELIRSIZ_COZUM")).toBe("BELIRSIZ_COZUM");
   });
   it("boş, küçük harf ve bilinmeyen değerde süzgeç yok", () => {
     expect(parseAiFilter(null)).toBeUndefined();

@@ -5,6 +5,7 @@ import { getEdorasAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError } from "@/lib/api/server";
 import type { AcademicPeriod } from "@/lib/domain/institutions/rules";
 import {
+  isPanelModuleEnableBlocked,
   mergePanelModules,
   type InstitutionPanelModuleRow,
   type PanelModuleCatalogRow,
@@ -77,6 +78,13 @@ import {
   type SchoolAiCoachMonthRow,
   type SchoolAiCoachSeats,
 } from "@/lib/domain/individual/school-ai-coach";
+import {
+  PRIVATE_LESSON_COUNTING_SETTING_KEY,
+  resolvePrivateLessonCounting,
+  serializePrivateLessonCounting,
+  type PrivateLessonCountMode,
+  type PrivateLessonCounting,
+} from "@/lib/domain/institutions/private-lesson-counting";
 import type { Compensator } from "./compensation";
 
 /**
@@ -385,7 +393,11 @@ export async function setEdorasPanelModule(
   const { data: module, error: moduleError } = await db.from("panel_modules").select("key").eq("key", key).maybeSingle();
   if (moduleError) throw dbError(moduleError);
   if (!module) throw new HttpError(404, "NOT_FOUND");
-  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  const institution = await getEdorasInstitution(institutionId);
+  if (!institution) throw new HttpError(404, "NOT_FOUND");
+  if (isPanelModuleEnableBlocked(key, enabled, institution.name)) {
+    throw new HttpError(409, "EDORAS_MODULE_SHOWCASE_ONLY", undefined, `module:${key}`);
+  }
   if (key === SCHOOL_AI_COACH_MODULE_KEY && enabled) await assertSchoolAiCoachAllowed(db, institutionId);
 
   const { error } = await db
@@ -587,6 +599,57 @@ export async function setEdorasTeacherMessagingScope(
     if (updateError) throw dbError(updateError);
   }
   return { previous, state: await getEdorasMessagingPermissions(institutionId) };
+}
+
+// ─── Birebir sayım modu (Kurum ayrıntısı → Modüller ve yetkiler; yalnız ADMIN yazar) ───
+
+/**
+ * Kurumun birebir sayım modu (`institution_feature_settings` → `private_lesson_counting`). Satır yoksa `hours`.
+ * Kurum Edoras'ta yoksa 404. Okuma hatası FIRLATILIR: `records` moddaki kurumu hatada `hours` göstermek yanıltırdı.
+ */
+export async function getEdorasPrivateLessonCounting(institutionId: string): Promise<PrivateLessonCounting> {
+  if (!(await getEdorasInstitution(institutionId))) throw new HttpError(404, "NOT_FOUND");
+  const { data, error } = await getEdorasAdminClient()
+    .from("institution_feature_settings")
+    .select("value")
+    .eq("institution_id", institutionId)
+    .eq("setting_key", PRIVATE_LESSON_COUNTING_SETTING_KEY)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  return resolvePrivateLessonCounting(data);
+}
+
+/**
+ * Modu yazar (upsert). `updatedBy` Edoras'taki iz alanıdır (`crm:<ad>`). Şema değişmez: Edoras panelinin kullandığı
+ * satırın aynısı. Dönüş: önceki + yeni durum (işlem kaydı için).
+ */
+/** Mağazadaki son mobil derlemeler (`mobile_app_versions`) — `records` kapısı için. */
+export async function getEdorasMobileLatestBuilds(): Promise<Array<{ platform: string; latest_build: number | null }>> {
+  const { data, error } = await getEdorasAdminClient().from("mobile_app_versions").select("platform, latest_build");
+  if (error) throw dbError(error);
+  return (data ?? []) as Array<{ platform: string; latest_build: number | null }>;
+}
+
+export async function setEdorasPrivateLessonCounting(
+  institutionId: string,
+  mode: PrivateLessonCountMode,
+  updatedBy: string
+): Promise<{ previous: PrivateLessonCounting; state: PrivateLessonCounting }> {
+  const previous = await getEdorasPrivateLessonCounting(institutionId);
+  const now = new Date().toISOString();
+  const { error } = await getEdorasAdminClient()
+    .from("institution_feature_settings")
+    .upsert(
+      {
+        institution_id: institutionId,
+        setting_key: PRIVATE_LESSON_COUNTING_SETTING_KEY,
+        value: serializePrivateLessonCounting(mode, { updatedBy, updatedAt: now }),
+        updated_at: now,
+      },
+      { onConflict: "institution_id,setting_key" }
+    );
+  if (error) throw dbError(error);
+  return { previous, state: await getEdorasPrivateLessonCounting(institutionId) };
 }
 
 // ─── Kurum yöneticisi hesapları (Kurum ayrıntısı → Kurum yöneticileri; yalnız ADMIN) ───
@@ -813,7 +876,15 @@ export async function findEdorasObjectiveCandidates(code: string): Promise<Objec
 
 export type EdorasMiniTestQuestion = {
   crm_question_id: string;
-  objective_id: number;
+  /** Boş = kazanımı güvenle eşleşmeyen AIG sorusu; o zaman `topic_id` dolu gelir (`AIG_TOPIC_MAP`). */
+  objective_id: number | null;
+  /**
+   * Panel migration 478. Verilmezse panel tetikleyicisi kazanımın konu bağından seçer; verilirse aynen yazılır
+   * (kazanımsız AIG sorusu). Alan hiç gönderilmezse yeniden onayda paneldeki konu korunur.
+   */
+  topic_id?: number;
+  /** Panel migration 480: aynı AIG kalıbının ortak anahtarı (`variantGroupOf`); LLM sorusunda null. */
+  variant_group: string | null;
   /** Panel migration 384: NOT NULL. Düello ve Mini Test öğrencinin kurum programıyla süzer. */
   program: QuestionProgram;
   subject: string;
@@ -821,6 +892,8 @@ export type EdorasMiniTestQuestion = {
   options: string[];
   answer_key: string;
   explanation: string | null;
+  /** Panel migration 446; tahmini, boş olabilir. */
+  difficulty: "easy" | "medium" | "hard" | null;
 };
 
 /** Onaylanan soru (yeniden onayda aynı satır güncellenir, tekrar açılır). */
@@ -840,15 +913,119 @@ export async function deactivateEdorasMiniTestQuestion(crmQuestionId: string): P
   if (error) throw dbError(error);
 }
 
-export async function listEdorasActiveMiniTestQuestionIds(crmQuestionIds: string[]): Promise<Set<string>> {
-  if (crmQuestionIds.length === 0) return new Set();
+// --- Sorunun konusu (Edoras migration 478 `mini_test_questions.topic_id`; elle seçim 04.12) ---
+
+/** Etkin satırların konusu: CRM kimliği → konu (boş = konusuz). Panelde etkin olmayan soru haritada yok. */
+export async function listEdorasActiveMiniTestTopics(crmQuestionIds: string[]): Promise<Map<string, number | null>> {
+  if (crmQuestionIds.length === 0) return new Map();
   const { data, error } = await getEdorasAdminClient()
     .from("mini_test_questions")
-    .select("crm_question_id")
+    .select("crm_question_id, topic_id")
     .eq("active", true)
     .in("crm_question_id", crmQuestionIds);
   if (error) throw dbError(error);
-  return new Set(((data ?? []) as { crm_question_id: string }[]).map((r) => r.crm_question_id));
+  return new Map(
+    ((data ?? []) as { crm_question_id: string; topic_id: number | null }[]).map((r) => [r.crm_question_id, r.topic_id]),
+  );
+}
+
+/** Konusu boş, etkin YKS sorularının CRM kimlikleri (onay ekranı "Konusuz" süzgeci). */
+export async function listEdorasTopiclessMiniTestQuestionIds(): Promise<string[]> {
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<{ crm_question_id: string }>((a, b) =>
+    db
+      .from("mini_test_questions")
+      .select("crm_question_id")
+      .eq("active", true)
+      .eq("program", "yks")
+      .is("topic_id", null)
+      .order("created_at", { ascending: false })
+      .range(a, b),
+  );
+  return rows.map((r) => r.crm_question_id);
+}
+
+export type EdorasMiniTestQuestionTopic = { objectiveId: number | null; topicId: number | null; active: boolean };
+
+export async function getEdorasMiniTestQuestionTopic(crmQuestionId: string): Promise<EdorasMiniTestQuestionTopic | null> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("mini_test_questions")
+    .select("objective_id, topic_id, active")
+    .eq("crm_question_id", crmQuestionId)
+    .maybeSingle();
+  if (error) throw dbError(error);
+  if (!data) return null;
+  const row = data as { objective_id: number | null; topic_id: number | null; active: boolean };
+  return { objectiveId: row.objective_id, topicId: row.topic_id, active: row.active };
+}
+
+/** Kazanımın konu bağları (reddedilen dahil; süzme `buildTopicChoices`'ta). */
+export async function listEdorasObjectiveTopicLinks(objectiveId: number): Promise<{ topicId: number; status: string }[]> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("objective_topic_links")
+    .select("topic_id, status")
+    .eq("objective_id", objectiveId);
+  if (error) throw dbError(error);
+  return ((data ?? []) as { topic_id: number; status: string }[]).map((r) => ({ topicId: r.topic_id, status: r.status }));
+}
+
+export type EdorasCatalogTopic = {
+  id: number;
+  name: string;
+  subject: string;
+  exam: "TYT" | "AYT";
+  subjectOrder: number | null;
+};
+
+type OneOrMany<T> = T | T[] | null;
+type CatalogTopicRow = {
+  id: number;
+  name: string;
+  subject: OneOrMany<{ name: string; sort_order: number | null; category: OneOrMany<{ name: string }> }>;
+};
+const firstOf = <T>(value: OneOrMany<T> | undefined): T | null => (Array.isArray(value) ? (value[0] ?? null) : (value ?? null));
+
+let catalogCache: { at: number; topics: EdorasCatalogTopic[] } | null = null;
+const CATALOG_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Ortak TYT/AYT konu kataloğu (kurum dersi değil: `subjects.institution_id` boş). 478'in konu kuralıyla aynı aile.
+ * 10 dakika süreç içinde saklanır (katalog nadiren değişir; liste her açılışta okunur).
+ */
+export async function listEdorasYksCatalogTopics(): Promise<EdorasCatalogTopic[]> {
+  if (catalogCache && Date.now() - catalogCache.at < CATALOG_TTL_MS) return catalogCache.topics;
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<CatalogTopicRow>(
+    (a, b) =>
+      db
+        .from("topics")
+        .select("id, name, subject:subjects!inner(name, sort_order, category:education_categories!inner(name))")
+        .is("subject.institution_id", null)
+        .eq("subject.category.program", "yks")
+        .in("subject.category.name", ["TYT", "AYT"])
+        .order("id")
+        .range(a, b) as unknown as PromiseLike<{ data: CatalogTopicRow[] | null; error: { code?: string; message?: string } | null }>,
+  );
+  const topics: EdorasCatalogTopic[] = [];
+  for (const row of rows) {
+    const subject = firstOf(row.subject);
+    const exam = firstOf(subject?.category)?.name;
+    if (!subject || (exam !== "TYT" && exam !== "AYT")) continue;
+    topics.push({ id: row.id, name: row.name, subject: subject.name, exam, subjectOrder: subject.sort_order });
+  }
+  catalogCache = { at: Date.now(), topics };
+  return topics;
+}
+
+/** Konuyu elle yazar (etkin ya da pasif satır). Satır yoksa false. */
+export async function setEdorasMiniTestQuestionTopic(crmQuestionId: string, topicId: number): Promise<boolean> {
+  const { data, error } = await getEdorasAdminClient()
+    .from("mini_test_questions")
+    .update({ topic_id: topicId, updated_at: new Date().toISOString() })
+    .eq("crm_question_id", crmQuestionId)
+    .select("crm_question_id");
+  if (error) throw dbError(error);
+  return (data ?? []).length > 0;
 }
 
 // --- Bilgi kartı (Edoras migration 379 `flashcards`) ---

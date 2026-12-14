@@ -68,3 +68,20 @@ export const panelModuleToggleSchema = z.object({
   enabled: z.boolean(),
 });
 export type PanelModuleToggleInput = z.input<typeof panelModuleToggleSchema>;
+
+/**
+ * GERÇEK KURUMDA AÇILMAYAN modüller (denetim 10.12 D12). Kural eskiden yalnız notlardaydı; CRM her anahtarı açabiliyordu.
+ *  - `question_solver`: avukat teyidi gelene kadar yalnız sunum kurumlarında.
+ *  - `duel_open`: kurumlar arası eşleşme havuzu büyüyene kadar yalnız sunum kurumlarında.
+ * Sunum kurumu Edoras'ta yalnız adla ayırt edilir ("SUNUM - …"). Kapatmak her zaman serbest. Kural kalkınca anahtarı
+ * listeden çıkar.
+ */
+export const SHOWCASE_ONLY_PANEL_MODULES: readonly string[] = ["question_solver", "duel_open"];
+
+export function isShowcaseInstitutionName(name: string | null | undefined): boolean {
+  return /^\s*SUNUM\b/i.test(name ?? "");
+}
+
+export function isPanelModuleEnableBlocked(key: string, enabled: boolean, institutionName: string | null | undefined): boolean {
+  return enabled && SHOWCASE_ONLY_PANEL_MODULES.includes(key) && !isShowcaseInstitutionName(institutionName);
+}

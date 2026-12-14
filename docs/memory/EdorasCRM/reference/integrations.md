@@ -6,6 +6,7 @@
 - Yazma yalnız şu işlerde: demo açma (kurum, yıl, dönem, yönetici) ve onun geri alması; panel modülü
   (`institution_panel_modules` upsert); **mesajlaşma yetkileri** (2026-10-21, yalnız ADMIN, yalnız `messaging` modülü
   açıkken): 4 anahtar `institution_feature_settings` upsert + öğretmenin `permission_overrides.messaging.parents`;
+  **birebir sayım modu** (2026-12-09, yalnız ADMIN): `institution_feature_settings` → `private_lesson_counting` upsert;
   **kurum yöneticisi hesapları** (2026-10-12, yalnız ADMIN): giriş e-postası
   (Auth `updateUserById` + `profiles.email`), şifre sıfırlama (Auth), bu kurumdaki üyeliğin aktifliği
   (`institution_users.is_active` + `profiles.is_active`). Kurumun kendi `is_active`'ine dokunulmaz.

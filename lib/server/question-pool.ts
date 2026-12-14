@@ -2,15 +2,19 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
-import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
+import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
+import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
+import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
 import type { IngestBatchInput, QuestionDecisionInput } from "@/lib/domain/question-pool/schemas";
 import {
   autoAction,
   questionAutoRejectEligible,
   autoRejectNote,
   readAutoDecisionFlags,
+  SOLVE_MISMATCH_REASON_PREFIX,
   type AiFilter,
   type AiReviewBatch,
   type AiVerdict,
@@ -21,7 +25,12 @@ import { createCompensator, type Compensator } from "./compensation";
 import {
   deactivateEdorasMiniTestQuestion,
   findEdorasObjectiveCandidates,
-  listEdorasActiveMiniTestQuestionIds,
+  getEdorasMiniTestQuestionTopic,
+  listEdorasActiveMiniTestTopics,
+  listEdorasObjectiveTopicLinks,
+  listEdorasTopiclessMiniTestQuestionIds,
+  listEdorasYksCatalogTopics,
+  setEdorasMiniTestQuestionTopic,
   upsertEdorasMiniTestQuestion,
 } from "./edoras";
 
@@ -34,6 +43,7 @@ export type PoolQuestion = {
   model: string;
   runDate: string;
   body: QuestionBody;
+  difficulty: QuestionDifficulty | null;
   createdAt: string;
   aiVerdict: AiVerdict | null;
   aiConfidence: number | null;
@@ -49,7 +59,7 @@ export type IngestResult = {
 };
 
 const POOL_COLUMNS =
-  "id, source, program, subject, objective_code, model, run_date, body, created_at, ai_verdict, ai_confidence, ai_reason, auto_reviewed";
+  "id, source, program, subject, objective_code, model, run_date, body, difficulty, created_at, ai_verdict, ai_confidence, ai_reason, auto_reviewed";
 
 type PoolRow = {
   id: string;
@@ -60,6 +70,7 @@ type PoolRow = {
   model: string;
   run_date: string;
   body: QuestionBody;
+  difficulty: QuestionDifficulty | null;
   created_at: string;
   ai_verdict: AiVerdict | null;
   ai_confidence: number | null;
@@ -76,6 +87,7 @@ const toDto = (row: PoolRow): PoolQuestion => ({
   model: row.model,
   runDate: row.run_date,
   body: row.body,
+  difficulty: row.difficulty,
   createdAt: row.created_at,
   aiVerdict: row.ai_verdict,
   aiConfidence: row.ai_confidence,
@@ -119,6 +131,7 @@ export async function ingestQuestionBatch(input: IngestBatchInput): Promise<Inge
       model: item.model,
       run_date: input.run_date,
       body: item.body,
+      difficulty: item.difficulty ?? null,
       content_hash: hash,
     });
   }
@@ -151,28 +164,132 @@ export async function ingestQuestionBatch(input: IngestBatchInput): Promise<Inge
   return { alreadyRun: false, inserted, skippedDuplicate, rejectedByCheck };
 }
 
+export const EXISTING_STEMS_MAX_CODES = 20;
+export const EXISTING_STEMS_PER_CODE = 20;
+const EXISTING_STEM_MAX_CHARS = 400;
+
+/**
+ * Gece üreticisi için (04.12): verilen kazanım kodlarındaki bekleyen + onaylı LLM sorularının kökleri, kod başına en yeni
+ * `EXISTING_STEMS_PER_CODE`. Üretici aynı kazanımı 2 gece üretir; ikinci gece bunları görüp aynı fikri tekrar etmez.
+ * Reddedilenler dönmez (fikir iyi, yazım kötü olabilir). Kök 400 karakterde kesilir; şık/anahtar dönmez.
+ */
+export async function listExistingStemsByObjective(codes: string[]): Promise<{ objectiveCode: string; stem: string }[]> {
+  const unique = [...new Set(codes.map((code) => code.trim()).filter(Boolean))].slice(0, EXISTING_STEMS_MAX_CODES);
+  if (unique.length === 0) return [];
+  const { data, error } = await getSupabaseAdminClient()
+    .from("crm_question_pool")
+    .select("objective_code, stem:body->>stem")
+    .eq("source", "LLM")
+    .in("status", ["PENDING", "APPROVED"])
+    .in("objective_code", unique)
+    .order("created_at", { ascending: false })
+    .limit(unique.length * EXISTING_STEMS_PER_CODE * 3);
+  if (error) throw dbError(error);
+  const perCode = new Map<string, number>();
+  const out: { objectiveCode: string; stem: string }[] = [];
+  for (const row of (data ?? []) as { objective_code: string | null; stem: string | null }[]) {
+    if (!row.objective_code || !row.stem) continue;
+    const count = perCode.get(row.objective_code) ?? 0;
+    if (count >= EXISTING_STEMS_PER_CODE) continue;
+    perCode.set(row.objective_code, count + 1);
+    out.push({ objectiveCode: row.objective_code, stem: row.stem.slice(0, EXISTING_STEM_MAX_CHARS) });
+  }
+  return out;
+}
+
 /** Onay kuyruğu: bekleyen sorular, en yeni önce. */
 export async function listPendingQuestions(limit = 200, ai?: AiFilter): Promise<PoolQuestion[]> {
   let query = getSupabaseAdminClient().from("crm_question_pool").select(POOL_COLUMNS).eq("status", "PENDING");
   if (ai === "NONE") query = query.is("ai_verdict", null);
+  else if (ai === "BELIRSIZ_COZUM") query = query.eq("ai_verdict", "BELIRSIZ").like("ai_reason", `${SOLVE_MISMATCH_REASON_PREFIX}%`);
   else if (ai) query = query.eq("ai_verdict", ai);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
   if (error) throw dbError(error);
   return ((data ?? []) as PoolRow[]).map(toDto);
 }
 
-/** Onaylananlar, son onay önce. `inPanel`: soru Mini Test'te öğrenciye açık. */
-export async function listApprovedQuestions(limit = 200): Promise<(PoolQuestion & { inPanel: boolean })[]> {
+export type ApprovedQuestion = PoolQuestion & {
+  /** Soru Mini Test'te öğrenciye açık. */
+  inPanel: boolean;
+  /** Paneldeki konu (478); boş = konusuz (AI Koç'a yazılmaz, konu testinde çıkmaz). Yalnız `inPanel` iken anlamlı. */
+  panelTopic: { id: number; label: string } | null;
+};
+
+/**
+ * Onaylananlar, son onay önce. `topicless`: yalnız panelde etkin ama konusu boş YKS soruları (04.12 — elle konu seçimi;
+ * kimlikler panelden gelir, CRM'de konu tutulmaz).
+ */
+export async function listApprovedQuestions(limit = 200, options: { topicless?: boolean } = {}): Promise<ApprovedQuestion[]> {
+  let query = getSupabaseAdminClient().from("crm_question_pool").select(POOL_COLUMNS).eq("status", "APPROVED");
+  if (options.topicless) {
+    const ids = (await listEdorasTopiclessMiniTestQuestionIds()).slice(0, limit);
+    if (ids.length === 0) return [];
+    query = query.in("id", ids);
+  }
+  const { data, error } = await query.order("reviewed_at", { ascending: false }).limit(limit);
+  if (error) throw dbError(error);
+  const rows = (data ?? []) as PoolRow[];
+  const [panelTopics, catalog] = await Promise.all([
+    listEdorasActiveMiniTestTopics(rows.map((row) => row.id)),
+    // Katalog yalnız etiket içindir: okunamazsa liste kimlikle ("Konu #12") açılır.
+    listEdorasYksCatalogTopics().catch((catalogError: unknown) => {
+      console.error("[question-pool] konu kataloğu okunamadı", catalogError instanceof Error ? catalogError.message : catalogError);
+      return [];
+    }),
+  ]);
+  const byId = new Map(catalog.map((topic) => [topic.id, topic]));
+  return rows.map((row) => {
+    const topicId = panelTopics.get(row.id) ?? null;
+    const topic = topicId === null ? undefined : byId.get(topicId);
+    return {
+      ...toDto(row),
+      inPanel: panelTopics.has(row.id),
+      panelTopic: topicId === null ? null : { id: topicId, label: topic ? topicLabel(topic) : `Konu #${topicId}` },
+    };
+  });
+}
+
+/** Konu seçimi yalnız panelde satırı olan onaylı YKS sorusunda (LGS'nin TYT/AYT kataloğu yok). */
+async function requireTopicEditable(id: string): Promise<{ row: PoolRow; objectiveId: number | null; topicId: number | null }> {
   const { data, error } = await getSupabaseAdminClient()
     .from("crm_question_pool")
     .select(POOL_COLUMNS)
+    .eq("id", id)
     .eq("status", "APPROVED")
-    .order("reviewed_at", { ascending: false })
-    .limit(limit);
+    .maybeSingle();
   if (error) throw dbError(error);
-  const rows = (data ?? []) as PoolRow[];
-  const active = await listEdorasActiveMiniTestQuestionIds(rows.map((row) => row.id));
-  return rows.map((row) => ({ ...toDto(row), inPanel: active.has(row.id) }));
+  if (!data) throw new HttpError(404, "NOT_FOUND");
+  const row = data as PoolRow;
+  if (row.program !== "yks") throw new HttpError(409, "QUESTION_TOPIC_YKS_ONLY");
+  const panel = await getEdorasMiniTestQuestionTopic(id);
+  if (!panel) throw new HttpError(409, "QUESTION_NOT_IN_PANEL");
+  return { row, objectiveId: panel.objectiveId, topicId: panel.topicId };
+}
+
+/** Konu seçenekleri: kazanımın bağlı konuları önce, sonra katalog. */
+export async function getQuestionTopicChoices(id: string): Promise<TopicChoices & { currentTopicId: number | null }> {
+  const { objectiveId, topicId } = await requireTopicEditable(id);
+  const [catalog, links] = await Promise.all([
+    listEdorasYksCatalogTopics(),
+    objectiveId === null ? Promise.resolve([]) : listEdorasObjectiveTopicLinks(objectiveId),
+  ]);
+  return { ...buildTopicChoices(catalog, links), currentTopicId: topicId };
+}
+
+/** Konuyu panelde yazar. Konu ortak TYT/AYT kataloğunda olmalı. */
+export async function setQuestionTopic(id: string, topicId: number, staff: StaffContext): Promise<{ topicId: number }> {
+  const { row, topicId: previousTopicId } = await requireTopicEditable(id);
+  const catalog = await listEdorasYksCatalogTopics();
+  if (!catalog.some((topic) => topic.id === topicId)) throw new HttpError(400, "QUESTION_TOPIC_INVALID");
+  if (!(await setEdorasMiniTestQuestionTopic(id, topicId))) throw new HttpError(409, "QUESTION_NOT_IN_PANEL");
+  await recordAudit(staff, {
+    action: "QUESTION_TOPIC_SET",
+    entityType: "question",
+    entityId: id,
+    entityLabel: row.objective_code,
+    details: { topicId, previousTopicId },
+  });
+  return { topicId };
 }
 
 export type PanelTransfer = "transferred" | "ambiguous" | "not_found";
@@ -180,6 +297,7 @@ export type PanelTransfer = "transferred" | "ambiguous" | "not_found";
 /**
  * Eşleşmeyen soru onaylı kalır ama panele gitmez. `meta` (dayanak soru, çeldirici kökenleri) panele HİÇ gitmez.
  * Sınav üreticiden gelir (`row.program`): adaylar onunla süzülür ve panele aynen yazılır; CRM sınavı tahmin etmez.
+ * Kazanımı eşleşmeyen ÖSYM AIG kodu konusu biliniyorsa (`AIG_TOPIC_MAP`) kazanımsız, konulu aktarılır (04.12).
  */
 async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const subject = resolvePoolSubject(row.subject, row.objective_code);
@@ -189,16 +307,20 @@ async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const match = mappedId
     ? ({ kind: "matched", objectiveId: mappedId } as const)
     : matchPoolObjective(subject, await findEdorasObjectiveCandidates(row.objective_code), row.program);
-  if (match.kind !== "matched") return match.kind;
+  const topicOnly = match.kind !== "matched" && row.program === "yks" ? AIG_TOPIC_MAP.get(row.objective_code) : undefined;
+  if (match.kind !== "matched" && topicOnly === undefined) return match.kind;
   await upsertEdorasMiniTestQuestion({
     crm_question_id: row.id,
-    objective_id: match.objectiveId,
+    objective_id: match.kind === "matched" ? match.objectiveId : null,
+    ...(topicOnly !== undefined ? { topic_id: topicOnly } : {}),
+    variant_group: variantGroupOf(row.source, row.model),
     program: row.program,
     subject,
     stem: row.body.stem,
     options: row.body.options,
     answer_key: row.body.key,
     explanation: row.body.explanation,
+    difficulty: row.difficulty,
   });
   return "transferred";
 }
@@ -237,6 +359,7 @@ async function decideCore(
       auto_reviewed: actor.kind === "ai",
       reviewed_at: new Date().toISOString(),
       review_note: input.review_note,
+      ...(input.difficulty ? { difficulty: input.difficulty } : {}),
     })
     .eq("id", id)
     .eq("status", "PENDING")
@@ -398,6 +521,16 @@ export async function applyQuestionAiReviews(
         continue;
       }
       result.reviewed++;
+      // Zorluk tahmini yalnız boş satıra yazılır (üreticinin ya da yöneticinin değeri ezilmez); karardan ÖNCE ki
+      // otomatik onay panele etiketli gitsin.
+      if (item.difficulty) {
+        const { error: difficultyError } = await admin
+          .from("crm_question_pool")
+          .update({ difficulty: item.difficulty })
+          .eq("id", item.id)
+          .is("difficulty", null);
+        if (difficultyError) throw difficultyError;
+      }
       // Otomatik RED yalnız dil modeli (LLM) sorularında; kodla üretilen (AIG) sorular rozet kalır, karar insanda.
       const action = autoAction(item, flags, questionAutoRejectEligible((data as { source: "AIG" | "LLM" }).source));
       if (action === "reject") {

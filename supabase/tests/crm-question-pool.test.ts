@@ -46,6 +46,16 @@ describe("crm_question_pool", () => {
     expect(row.rows[0].program).toBe("lgs");
   });
 
+  it("zorluk boş olabilir, yalnız easy | medium | hard (20261201120000)", async () => {
+    const WITH =
+      "insert into crm_question_pool (source, subject, model, run_date, body, content_hash, program, difficulty) values ('LLM', 'Fizik', 'm', '2026-12-01', $1::jsonb, $2, 'yks', $3) returning difficulty";
+    const ok = await db.query<{ difficulty: string | null }>(WITH, [BODY, "h-diff-ok", "hard"]);
+    expect(ok.rows[0].difficulty).toBe("hard");
+    const empty = await db.query<{ difficulty: string | null }>(WITH, [BODY, "h-diff-empty", null]);
+    expect(empty.rows[0].difficulty).toBeNull();
+    await expect(db.query(WITH, [BODY, "h-diff-bad", "zor"])).rejects.toThrow();
+  });
+
   it("aynı içerik ikinci kez girilmez", async () => {
     await expect(
       db.query(INSERT, ["AIG", "Matematik", "MAT.1.1", "aig-kalip-1", "2026-11-05", BODY, "h-aig-1"]),

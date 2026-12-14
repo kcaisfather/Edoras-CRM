@@ -15,6 +15,7 @@ import {
   Phone,
   School,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
   UsersRound,
   Wallet,
@@ -40,9 +41,10 @@ import { ConvertDialog } from "./dialogs";
 import { EnrollDialog } from "./EnrollDialog";
 import { MessagingPermissionsCard } from "./MessagingPermissionsCard";
 import { PanelModulesCard } from "./PanelModulesCard";
+import { PrivateLessonCountingCard } from "./PrivateLessonCountingCard";
 import { STAT_GRID, StatProgress, StatTile, StatTileSkeleton } from "./StatTile";
 
-type Tab = "overview" | "staff" | "account";
+type Tab = "overview" | "staff" | "settings" | "account";
 
 /**
  * Kurum ayrıntısı: başlık (ad, durum, yetkiliye hızlı erişim, gösterge şeridi) + sekmeler. Sekme URL'de (`?tab=staff`),
@@ -88,6 +90,9 @@ export function InstitutionDetailPage({
 
   const available: Tab[] = ["overview"];
   if (inEdoras && staff) available.push("staff");
+  // Modüller + yetkiler + kurum ayarları: Genel bakışın dar yan sütununda alt alta yığılınca sütun sayfayı aşağı
+  // uzatıyordu → kendi sekmesinde, geniş yerleşimle.
+  if (inEdoras) available.push("settings");
   if (institution.crm) available.push("account");
   const tab: Tab = (available as string[]).includes(tabParam) ? (tabParam as Tab) : "overview";
   const accountAttention =
@@ -108,6 +113,12 @@ export function InstitutionDetailPage({
               <TabsTrigger value="staff" className="flex-none px-3 sm:px-4">
                 <UsersRound />
                 <TabLabel short={t("tabs.staffShort")} full={t("tabs.staff")} />
+              </TabsTrigger>
+            ) : null}
+            {available.includes("settings") ? (
+              <TabsTrigger value="settings" className="flex-none px-3 sm:px-4">
+                <SlidersHorizontal />
+                <TabLabel short={t("tabs.settingsShort")} full={t("tabs.settings")} />
               </TabsTrigger>
             ) : null}
             {available.includes("account") ? (
@@ -133,13 +144,24 @@ export function InstitutionDetailPage({
             </div>
             <div className="min-w-0 space-y-6">
               {overviewAside}
-              <PanelModulesCard institution={institution} />
-              <MessagingPermissionsCard institution={institution} />
             </div>
           </div>
         </TabsContent>
 
         {available.includes("staff") ? <TabsContent value="staff">{staff}</TabsContent> : null}
+
+        {available.includes("settings") ? (
+          <TabsContent value="settings">
+            <div className="space-y-6">
+              {/* Modüller tam genişlikte, çok sütunlu: tek sütunlu uzun liste sayfayı aşağı uzatıyordu. */}
+              <PanelModulesCard institution={institution} />
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                <MessagingPermissionsCard institution={institution} />
+                <PrivateLessonCountingCard institution={institution} />
+              </div>
+            </div>
+          </TabsContent>
+        ) : null}
 
         {available.includes("account") ? (
           <TabsContent value="account">

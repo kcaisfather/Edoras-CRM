@@ -47,6 +47,7 @@ hafıza güncellemesi) ve onu yayınla. `Co-Authored-By: Claude` satırı sorun 
 | `EDORAS_SUPABASE_SERVICE_ROLE_KEY` | edoras-admin `.env.local` (`.env.local`'da var) | **evet** |
 | `NEXT_PUBLIC_APP_URL` | panelin üretim adresi, ör. `https://crm.edorasapp.ai` (anket linkleri bunu kullanır) | hayır |
 | `CRON_SECRET` | `openssl rand -hex 32` ile üret; Vercel Cron Bearer başlığını kendisi ekler | **evet** |
+| `WEBSITE_LEAD_INGEST_SECRET` | Web sitesi `/api/talep` sunucusuyla ortak rastgele sır; yalnız CRM sunucu env'si | **evet** |
 
 ## Önerilen / isteğe bağlı
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mergePanelModules, panelModuleToggleSchema, type PanelModuleCatalogRow } from "./panel-modules";
+import {
+  isPanelModuleEnableBlocked,
+  isShowcaseInstitutionName,
+  mergePanelModules,
+  panelModuleToggleSchema,
+  type PanelModuleCatalogRow,
+} from "./panel-modules";
 
 const ACCOUNTING: PanelModuleCatalogRow = {
   key: "accounting",
@@ -50,5 +56,24 @@ describe("panelModuleToggleSchema", () => {
   it("anahtar biçimi ve boolean zorunlu", () => {
     expect(panelModuleToggleSchema.safeParse({ key: "Muhasebe!", enabled: true }).success).toBe(false);
     expect(panelModuleToggleSchema.safeParse({ key: "accounting", enabled: "true" }).success).toBe(false);
+  });
+});
+
+describe("isPanelModuleEnableBlocked (denetim 10.12 D12)", () => {
+  it("soru çözücü ve kurumlar arası düello gerçek kurumda açılamaz", () => {
+    expect(isPanelModuleEnableBlocked("question_solver", true, "Bakırköy Açı Koleji")).toBe(true);
+    expect(isPanelModuleEnableBlocked("duel_open", true, "Yeşilyurt Dershanesi")).toBe(true);
+  });
+  it("sunum kurumunda açılır, kapatmak her yerde serbest", () => {
+    expect(isPanelModuleEnableBlocked("question_solver", true, "SUNUM - YKS Demo Koleji")).toBe(false);
+    expect(isPanelModuleEnableBlocked("duel_open", true, "SUNUM - LGS Demo Ortaokulu")).toBe(false);
+    expect(isPanelModuleEnableBlocked("question_solver", false, "Bakırköy Açı Koleji")).toBe(false);
+  });
+  it("diğer modüller etkilenmez", () => {
+    expect(isPanelModuleEnableBlocked("accounting", true, "Bakırköy Açı Koleji")).toBe(false);
+  });
+  it("adın içinde geçen SUNUM sayılmaz, önek olmalı", () => {
+    expect(isShowcaseInstitutionName("Kolej SUNUM")).toBe(false);
+    expect(isShowcaseInstitutionName(null)).toBe(false);
   });
 });

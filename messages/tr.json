@@ -89,6 +89,9 @@
         "EDORAS_SUPER_ADMIN": "Edoras süper yönetici hesabı CRM'den değiştirilemez.",
         "EDORAS_LAST_ADMIN": "Kurumda başka aktif yönetici kalmıyor; pasife almak için bunu açıkça onaylayın.",
         "EDORAS_MODULE_DISABLED": "Bu kurumda Mesajlaşma modülü kapalı; önce Panel modülleri kartından açın.",
+        "EDORAS_MODULE_SHOWCASE_ONLY": "Bu modül şimdilik yalnız sunum (SUNUM) kurumlarında açılabilir.",
+        "EDORAS_SETTING_CHANGED": "Ayar bu arada değişti; sayfayı yenileyip tekrar deneyin.",
+        "EDORAS_MOBILE_TOO_OLD": "Kayıt başına sayım, bu modu bilen mobil sürüm (derleme 41) iki mağazada da yayına girmeden açılamaz.",
         "KCA_NOT_LINKED": "KCA Panel hesabın bağlı değil ya da bağ düştü (şifre değişmiş olabilir). Yönetim sayfasından yeniden bağla.",
         "KCA_LOGIN_FAILED": "KCA Panel e-postası ya da şifresi hatalı.",
         "KCA_LOGIN_LOCKED": "Çok fazla hatalı deneme. KCA Panel girişi 15 dakika kilitli.",
@@ -104,7 +107,10 @@
         "INDIVIDUAL_PANEL_ERROR": "Bireysel sunucu işlemi tamamlayamadı.",
         "INDIVIDUAL_ACTIVE_SUBSCRIPTION": "Hesapta etkin bir AI Koç hakkı var.",
         "INDIVIDUAL_NOT_DELETABLE": "Bu hesap CRM'den silinemez.",
-        "AI_COACH_SCHOOL_NOT_YKS": "AI Koç yalnız YKS kurumunda açılır. LGS, bireysel ve özel öğretmen kurumunda açılamaz."
+        "AI_COACH_SCHOOL_NOT_YKS": "AI Koç yalnız YKS kurumunda açılır. LGS, bireysel ve özel öğretmen kurumunda açılamaz.",
+        "QUESTION_NOT_IN_PANEL": "Soru panelde yok (aktarılamamış).",
+        "QUESTION_TOPIC_YKS_ONLY": "Konu yalnız YKS sorusunda seçilir.",
+        "QUESTION_TOPIC_INVALID": "Bu konu TYT/AYT kataloğunda yok."
       }
     },
     "cancel": "İptal",
@@ -618,9 +624,11 @@
         "overview": "Genel bakış",
         "staff": "Öğretmen kullanımı",
         "account": "Lisans ve ödeme",
+        "settings": "Modüller ve yetkiler",
         "overviewShort": "Genel",
         "staffShort": "Öğretmenler",
         "accountShort": "Lisans",
+        "settingsShort": "Modüller",
         "attention": "Dikkat gerektiren bilgi var"
       },
       "quick": {
@@ -784,6 +792,35 @@
         "scopeToast": "{name}: velilerle mesajlaşma {scope} olarak ayarlandı.",
         "note": "Edoras panelindeki ayar ekranı ve Yetkiler ile aynı ayarlar; kurum yöneticisi de değiştirebilir. Mobilde birkaç dakika içinde görünür. Kapatılan türdeki eski sohbetler silinmez, salt okunur kalır.",
         "adminOnly": "Mesajlaşma yetkilerini yalnız yöneticiler değiştirebilir."
+      },
+      "privateLessonCounting": {
+        "title": "Birebir sayım modu",
+        "question": "İki ders saatini kapsayan bir birebir kaç ders sayılsın?",
+        "saving": "Kaydediliyor…",
+        "modes": {
+          "hours": {
+            "label": "Ders saati kadar",
+            "description": "Kayıt, zil çizelgesinde kapladığı ders saati kadar sayılır (11:00–12:30 = 2 ders). Varsayılan."
+          },
+          "records": {
+            "label": "Kayıt başına 1",
+            "description": "Süresi ne olursa olsun 1 kayıt = 1 ders."
+          }
+        },
+        "defaultNote": "Varsayılan — bu kurum için ayrıca ayarlanmadı.",
+        "updatedAt": "Son değişiklik: {date}",
+        "updatedBy": "Son değişiklik: {date} · {by}",
+        "byInstitution": "kurum yöneticisi",
+        "confirmTitle": "Sayım modu değişsin mi?",
+        "confirmDescription": "{name} kurumunda birebir dersler artık “{mode}” kuralına göre sayılacak.",
+        "confirmPast": "Geçmiş dersler de yeni kurala göre yeniden sayılır: kalan haklar, profil geçmişi toplamları ve birebir Excel'i değişir.",
+        "confirmQuota": "Tavan (kota) sayıları kendiliğinden dönüşmez; gerekirse kurum yöneticisi Edoras panelinden güncellemelidir.",
+        "confirmMobile": "Mobil uygulamada yeni modu yalnız bu özelliği içeren sürümler uygular; eski sürümler ders saati kadar saymaya devam eder.",
+        "confirmAction": "Modu değiştir",
+        "cancel": "Vazgeç",
+        "changedToast": "Birebir sayım modu “{mode}” olarak değiştirildi.",
+        "note": "Kurum yöneticisi bu ayarı Edoras panelinden de değiştirebilir; son yazan geçerlidir. Yalnız hak sayımını etkiler: yer tutma, çakışma, vekil, puantaj ve yoklama aynı kalır.",
+        "adminOnly": "Sayım modunu yalnız yöneticiler değiştirebilir."
       },
       "unregistered": {
         "title": "CRM kaydı yok",

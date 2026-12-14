@@ -24,6 +24,8 @@ export const AUDIT_ACTIONS = [
   // Soru havuzu: onay/red (karar + panele aktarım sonucu) ve onayın geri alınması.
   "QUESTION_DECIDED",
   "QUESTION_APPROVAL_REVOKED",
+  // Onaylı sorunun paneldeki konusu elle seçildi (04.12): yeni ve önceki konu kimliği yazılır.
+  "QUESTION_TOPIC_SET",
   // Bilgi kartı havuzu: deste onay/red (karar + panele aktarım + çıkarılan kart sayısı) ve onayın geri alınması.
   "FLASHCARD_DECK_DECIDED",
   "FLASHCARD_DECK_APPROVAL_REVOKED",
@@ -50,6 +52,8 @@ export const AUDIT_ACTIONS = [
   // kapsamı (Edoras üyelik kimliği + önceki / yeni kapsam; ad yazılmaz).
   "MESSAGING_SETTING_CHANGED",
   "TEACHER_MESSAGING_SCOPE_CHANGED",
+  // Edoras birebir sayım modu (hours | records) kurumda değişti: önceki ve yeni mod yazılır.
+  "PRIVATE_LESSON_COUNTING_CHANGED",
   // Edoras kurum yöneticisi hesabı (kayıt türü kurum): yalnız Edoras kullanıcı kimliği (+ yeni aktiflik) yazılır;
   // eski / yeni e-posta ve şifre yazılmaz.
   "EDORAS_ADMIN_EMAIL_CHANGED",

@@ -16,6 +16,7 @@ import type {
 import type { PanelModuleToggleInput } from "@/lib/domain/institutions/panel-modules";
 import type { SchoolAiCoachSeatLimitInput } from "@/lib/domain/individual/school-ai-coach";
 import type { MessagingSettingToggleInput, TeacherMessagingScopeInput } from "@/lib/domain/institutions/messaging-permissions";
+import type { PrivateLessonCountingInput } from "@/lib/domain/institutions/private-lesson-counting";
 import type { DemoCredentials } from "@/lib/domain/institutions/types";
 import { institutionsApi } from "./api";
 import { institutionKeys } from "./queries";
@@ -188,5 +189,14 @@ export function useSetTeacherMessagingScope(id: string) {
   return useMutation({
     mutationFn: (input: TeacherMessagingScopeInput) => institutionsApi.setTeacherMessagingScope(id, input),
     onSuccess: (state) => queryClient.setQueryData(institutionKeys.messaging(id), state),
+  });
+}
+
+/** Birebir sayım modunu değiştir (yalnız ADMIN). Sunucu güncel durumu döndürür → önbelleğe doğrudan yazılır. */
+export function useSetPrivateLessonCounting(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PrivateLessonCountingInput) => institutionsApi.setPrivateLessonCounting(id, input),
+    onSuccess: (state) => queryClient.setQueryData(institutionKeys.privateLessonCounting(id), state),
   });
 }

@@ -32,12 +32,18 @@ const SIZES = {
 
 const SidePanelContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { size?: keyof typeof SIZES }
->(({ className, children, size = "lg", ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    size?: keyof typeof SIZES
+    /** false: arka planı karartma/bulanıklaştırma yok (sayfadan bilgi kopyalanan, `modal={false}` paneller). */
+    overlay?: boolean
+  }
+>(({ className, children, size = "lg", overlay = true, ...props }, ref) => {
   const tCommon = useTranslations("common")
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      {overlay ? (
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      ) : null}
       <DialogPrimitive.Content
         ref={ref}
         className={cn(

@@ -8,6 +8,7 @@ import {
   parseAiFilter,
   questionAutoRejectEligible,
   readAutoDecisionFlags,
+  withAutoCheck,
 } from "./rules";
 
 const ON = { autoApprove: true, autoReject: true, minConfidence: 0.9 };
@@ -110,5 +111,19 @@ describe("parseAiFilter", () => {
     expect(parseAiFilter("red")).toBeUndefined();
     expect(parseAiFilter("ALL")).toBeUndefined();
     expect(parseAiFilter("RED; drop table")).toBeUndefined();
+  });
+});
+
+describe("withAutoCheck", () => {
+  const item = { verdict: "ONAY" as const, confidence: 1, reason: null };
+  it("sorunlu ONAY BELİRSİZ'e düşer ve otomatik onaylanmaz", () => {
+    const checked = withAutoCheck(item, ["iki şık aynı"]);
+    expect(checked).toMatchObject({ verdict: "BELIRSIZ", reason: "Otomatik kontrol: iki şık aynı" });
+    expect(autoAction(checked, ON)).toBe("none");
+  });
+  it("sorunsuz ONAY ve RED değişmez", () => {
+    expect(withAutoCheck(item, [])).toBe(item);
+    const red = { ...item, verdict: "RED" as const };
+    expect(withAutoCheck(red, ["iki şık aynı"])).toBe(red);
   });
 });

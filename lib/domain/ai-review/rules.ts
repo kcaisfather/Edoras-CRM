@@ -71,6 +71,15 @@ export function autoAction(
   return "none";
 }
 
+/**
+ * Mekanik kontrolde sorun bulunan soru ONAY almış olsa da BELİRSİZ'e düşer: kendiliğinden onaylanmaz, insan nedeni görür.
+ * RED ve BELİRSİZ kararlara dokunulmaz.
+ */
+export function withAutoCheck<T extends Pick<AiReviewItem, "verdict" | "reason">>(item: T, issues: string[]): T {
+  if (item.verdict !== "ONAY" || issues.length === 0) return item;
+  return { ...item, verdict: "BELIRSIZ", reason: `Otomatik kontrol: ${issues.join("; ")}`.slice(0, 500) };
+}
+
 /** Reddin onay kuyruğundaki notu: insan notundan ayırt edilir, 500 karakter sınırına uyar. */
 export function autoRejectNote(reason: string | null): string {
   return `Otomatik red (Haiku): ${reason ?? "gerekçe yok"}`.slice(0, 500);

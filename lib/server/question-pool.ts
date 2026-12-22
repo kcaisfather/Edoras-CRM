@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
 import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import { questionAutoCheckIssues } from "@/lib/domain/question-pool/auto-check";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
 import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
 import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
@@ -14,6 +15,7 @@ import {
   questionAutoRejectEligible,
   autoRejectNote,
   readAutoDecisionFlags,
+  withAutoCheck,
   SOLVE_MISMATCH_REASON_PREFIX,
   type AiFilter,
   type AiReviewBatch,
@@ -499,8 +501,15 @@ export async function applyQuestionAiReviews(
 ): Promise<AiReviewResult> {
   const admin = getSupabaseAdminClient();
   const result: AiReviewResult = { reviewed: 0, skipped: 0, autoApproved: 0, autoRejected: 0, approveNotTransferred: 0, failed: 0 };
-  for (const item of batch.results) {
+  for (const reviewed of batch.results) {
+    let item = reviewed;
     try {
+      // Mekanik kontrol karardan ÖNCE: açıklaması yanlış şıkkı gösteren ya da formülü bozuk soru kendiliğinden onaylanmaz.
+      if (reviewed.verdict === "ONAY") {
+        const { data: row, error: bodyError } = await admin.from("crm_question_pool").select("body").eq("id", reviewed.id).maybeSingle();
+        if (bodyError) throw bodyError;
+        if (row) item = withAutoCheck(reviewed, questionAutoCheckIssues((row as { body: QuestionBody }).body));
+      }
       const { data, error } = await admin
         .from("crm_question_pool")
         .update({
@@ -545,7 +554,7 @@ export async function applyQuestionAiReviews(
         }
       }
     } catch (itemError) {
-      console.error(`[question-pool] ön inceleme yazılamadı: ${item.id}`, itemError);
+      console.error(`[question-pool] ön inceleme yazılamadı: ${reviewed.id}`, itemError);
       result.failed++;
     }
   }

@@ -5,6 +5,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { dbError } from "@/lib/api/server";
 import { leadCreateSchema, toContactColumns } from "@/lib/domain/crm/schemas";
 import { clientIp, createRateLimiter } from "@/lib/server/rate-limit";
+import { normalizeTrPhone } from "@/lib/utils/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -58,12 +59,14 @@ export async function POST(request: Request): Promise<Response> {
   const values = parsed.data;
   const [firstName = "", ...lastParts] = values.contactName.split(/\s+/).filter(Boolean);
   const lastName = lastParts.join(" ");
+  // Site telefonu serbest metin alır ("444 1 234", "0212 … dahili 4"): tanınmayan numara talebi düşürmez, nota yazılır.
+  const phoneUnreadable = values.contactPhone !== "" && normalizeTrPhone(values.contactPhone) === null;
   const candidate = leadCreateSchema.safeParse({
     organizationName: values.organizationName,
     contactFirstName: firstName,
     contactLastName: lastName,
     contactEmail: values.contactEmail,
-    contactPhone: values.contactPhone,
+    contactPhone: phoneUnreadable ? "" : values.contactPhone,
     status: "ARANACAK",
     source: "EDORAS",
   });
@@ -96,6 +99,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const detail = [
     values.form === "demo" ? "Web sitesi demo talebi" : "Web sitesi fiyat teklifi talebi",
+    phoneUnreadable && "Telefon (formda yazıldığı gibi): " + values.contactPhone,
     values.institutionType && "Kurum türü: " + values.institutionType,
     values.studentCount && "Öğrenci sayısı: " + values.studentCount,
     values.packageName && "Paket: " + values.packageName,

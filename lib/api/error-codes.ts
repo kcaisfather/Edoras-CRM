@@ -103,6 +103,7 @@ export const API_ERROR_CODES = [
   // "Kurum öder" AI Koç (Edoras 448, DO7): `ai_coach_school` modülü yalnız YKS okulunda açılır (lib/server/edoras.ts).
   "AI_COACH_SCHOOL_NOT_YKS",
   // Onaylı sorunun konusu (lib/server/question-pool.ts → setQuestionTopic, 04.12).
+  "QUESTION_DUPLICATE",
   "QUESTION_NOT_IN_PANEL",
   "QUESTION_TOPIC_YKS_ONLY",
   "QUESTION_TOPIC_INVALID",

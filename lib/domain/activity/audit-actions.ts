@@ -24,6 +24,8 @@ export const AUDIT_ACTIONS = [
   // Soru havuzu: onay/red (karar + panele aktarım sonucu) ve onayın geri alınması.
   "QUESTION_DECIDED",
   "QUESTION_APPROVAL_REVOKED",
+  // Bekleyen sorunun içeriği elle düzeltildi (22.12): yalnız değişen alan adları yazılır.
+  "QUESTION_EDITED",
   // Onaylı sorunun paneldeki konusu elle seçildi (04.12): yeni ve önceki konu kimliği yazılır.
   "QUESTION_TOPIC_SET",
   // Bilgi kartı havuzu: deste onay/red (karar + panele aktarım + çıkarılan kart sayısı) ve onayın geri alınması.

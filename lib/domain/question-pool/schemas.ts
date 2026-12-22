@@ -28,6 +28,9 @@ export const questionBodySchema = z.object({
   meta: questionMetaSchema.optional(),
 });
 
+/** Elle düzeltme: yalnız öğrencinin gördüğü alanlar; dayanak bilgisi (`meta`) gelmez, satırdaki kalır. */
+export const questionEditSchema = questionBodySchema.omit({ meta: true }).strict();
+
 export const ingestItemSchema = z.object({
   source: z.enum(QUESTION_SOURCES),
   // Zorunlu: CRM sınavı tahmin etmez; eksik program gelen soru partiyi 400 ile düşürür.
@@ -72,4 +75,5 @@ export const questionTopicSchema = z.object({
 });
 
 export type IngestBatchInput = z.infer<typeof ingestBatchSchema>;
+export type QuestionEditInput = z.infer<typeof questionEditSchema>;
 export type QuestionDecisionInput = z.infer<typeof questionDecisionSchema>;

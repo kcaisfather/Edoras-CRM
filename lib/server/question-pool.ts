@@ -9,7 +9,8 @@ import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
 import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
-import type { IngestBatchInput, QuestionDecisionInput } from "@/lib/domain/question-pool/schemas";
+import { applyQuestionEdit, changedQuestionFields } from "@/lib/domain/question-pool/edit";
+import type { IngestBatchInput, QuestionDecisionInput, QuestionEditInput } from "@/lib/domain/question-pool/schemas";
 import {
   autoAction,
   questionAutoRejectEligible,
@@ -400,6 +401,48 @@ async function decideCore(
   if (actor.kind === "staff") await recordAudit(actor.staff, entry);
   else await recordSystemAudit({ ...entry, details: { ...entry.details, auto: true, model: actor.model } }, "Haiku ön inceleme");
   return { ...toDto(row), panelTransfer };
+}
+
+/**
+ * Bekleyen sorunun içeriğini düzeltir (22.12). Onaylı soruya dokunmaz: önce onay geri alınır, düzeltilir, yeniden onaylanır;
+ * panel satırı onayda aynı kimlikle güncellenir. İçerik özeti yeniden hesaplanır; havuzda aynısı varsa 409. Ön inceleme
+ * rozeti silinmez: silinseydi soru gece yeniden incelenip insana sorulmadan onaylanabilirdi.
+ */
+export async function editPendingQuestion(id: string, input: QuestionEditInput, staff: StaffContext): Promise<PoolQuestion> {
+  const admin = getSupabaseAdminClient();
+  const { data: current, error: readError } = await admin
+    .from("crm_question_pool")
+    .select(POOL_COLUMNS)
+    .eq("id", id)
+    .eq("status", "PENDING")
+    .maybeSingle();
+  if (readError) throw dbError(readError);
+  if (!current) throw new HttpError(404, "NOT_FOUND");
+  const before = current as PoolRow;
+
+  const fields = changedQuestionFields(before.body, input);
+  if (!fields.length) return toDto(before);
+
+  const body = applyQuestionEdit(before.body, input);
+  const { data, error } = await admin
+    .from("crm_question_pool")
+    .update({ body, content_hash: questionContentHash(before.source, before.subject, body) })
+    .eq("id", id)
+    .eq("status", "PENDING")
+    .select(POOL_COLUMNS)
+    .maybeSingle();
+  if ((error as { code?: string } | null)?.code === "23505") throw new HttpError(409, "QUESTION_DUPLICATE");
+  if (error) throw dbError(error);
+  if (!data) throw new HttpError(404, "NOT_FOUND");
+
+  await recordAudit(staff, {
+    action: "QUESTION_EDITED",
+    entityType: "question",
+    entityId: id,
+    entityLabel: before.objective_code,
+    details: { fields: fields.join(", ") },
+  });
+  return toDto(data as PoolRow);
 }
 
 /** Onayı geri alır: soru kuyruğa döner, panelde pasifleşir (silinmez). Onaylı olmayan satır 404. */

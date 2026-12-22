@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { QuestionEditor } from "./QuestionEditor";
 import { QuestionObjections } from "./QuestionObjections";
 import { TopicBadge, TopicPicker, TopiclessFilter } from "./TopicPicker";
 import { AiReviewBadge, AiReviewFilterBar, AiReviewNote, type AiCounts, type AiFilterValue } from "@/features/ai-review";
@@ -19,7 +20,7 @@ type PoolQuestion = {
   body: {
     stem: string;
     options: string[];
-    key: string;
+    key: "A" | "B" | "C" | "D" | "E";
     explanation: string | null;
     meta?: {
       reference_question?: string | null;
@@ -71,8 +72,8 @@ export function QuestionPoolReview() {
   const [aiFilter, setAiFilter] = useState<AiFilterValue>("ALL");
   const [counts, setCounts] = useState<AiCounts | null>(null);
   const [picked, setPicked] = useState<Record<string, Difficulty>>({});
-  // "Onaylananlar"da yalnız konusuz sorular (panelde konusu boş YKS; elle konu seçimi 04.12).
-  const [topiclessOnly, setTopiclessOnly] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [topiclessOnly, setTopiclessOnly] = useState(false); // "Onaylananlar"da yalnız konusuz YKS soruları (04.12)
 
   const load = useCallback(async () => {
     const approvedUrl = topiclessOnly ? "/api/question-pool?status=approved&topic=none" : "/api/question-pool?status=approved";
@@ -131,6 +132,7 @@ export function QuestionPoolReview() {
     if (next === view) return;
     setItems(null); // eski listenin satırları yeni sekmenin düğmeleriyle görünmesin
     setNotice(null);
+    setEditingId(null);
     setView(next);
   }
 
@@ -241,25 +243,19 @@ export function QuestionPoolReview() {
               {view === "approved" && q.inPanel && q.program === "yks" ? <TopicBadge topic={q.panelTopic ?? null} /> : null}
             </div>
             <AiReviewNote verdict={q.aiVerdict} reason={q.aiReason} />
-            <p className="whitespace-pre-line text-sm">{q.body.stem}</p>
-            <ol className="space-y-1 text-sm">
-              {q.body.options.map((opt, i) => {
-                const letter = QUESTION_LETTERS[i];
-                const isKey = letter === q.body.key;
-                return (
-                  <li key={letter} className={isKey ? "font-semibold text-green-700" : ""}>
-                    {letter}) {opt}
-                    {isKey ? " ✓" : ""}
-                    {q.body.meta?.option_origins?.[i] && !isKey ? (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
-                        (çeldirici: {q.body.meta.option_origins[i]})
-                      </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-            {q.body.explanation ? <p className="text-xs text-muted-foreground">Açıklama: {q.body.explanation}</p> : null}
+            {view === "pending" && editingId === q.id ? (
+              <QuestionEditor<PoolQuestion>
+                questionId={q.id}
+                initial={{ stem: q.body.stem, options: q.body.options, key: q.body.key, explanation: q.body.explanation }}
+                onCancel={() => setEditingId(null)}
+                onSaved={(saved) => {
+                  setItems((prev) => (prev ?? []).map((item) => (item.id === saved.id ? saved : item)));
+                  setEditingId(null);
+                }}
+              />
+            ) : (
+              <QuestionContent q={q} />
+            )}
             <Basis q={q} />
             {view === "approved" ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -279,7 +275,7 @@ export function QuestionPoolReview() {
                   />
                 ) : null}
               </div>
-            ) : (
+            ) : editingId === q.id ? null : (
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 text-sm">
                   Zorluk
@@ -314,6 +310,14 @@ export function QuestionPoolReview() {
                 >
                   Reddet
                 </button>
+                <button
+                  type="button"
+                  disabled={busyId === q.id}
+                  onClick={() => setEditingId(q.id)}
+                  className="rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+                >
+                  Düzelt
+                </button>
               </div>
             )}
           </li>
@@ -322,6 +326,32 @@ export function QuestionPoolReview() {
         </>
       )}
     </div>
+  );
+}
+
+function QuestionContent({ q }: { q: PoolQuestion }) {
+  return (
+    <>
+      <p className="whitespace-pre-line text-sm">{q.body.stem}</p>
+      <ol className="space-y-1 text-sm">
+        {q.body.options.map((opt, i) => {
+          const letter = QUESTION_LETTERS[i];
+          const isKey = letter === q.body.key;
+          return (
+            <li key={letter} className={isKey ? "font-semibold text-green-700" : ""}>
+              {letter}) {opt}
+              {isKey ? " ✓" : ""}
+              {q.body.meta?.option_origins?.[i] && !isKey ? (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  (çeldirici: {q.body.meta.option_origins[i]})
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {q.body.explanation ? <p className="text-xs text-muted-foreground">Açıklama: {q.body.explanation}</p> : null}
+    </>
   );
 }
 

@@ -51,3 +51,10 @@ ikinci gecesinde bunları modele "tekrar etme" diye verir. Eski CRM'de uç yok �
 - Süzgeç + gerekçe kutusu (17.11, 490636e): `AiReviewBadge/AiReviewNote/AiReviewFilterBar`, sayaçlar `lib/server/ai-review-counts.ts`, süzgeç `parseAiFilter` (`rules.ts`), uçlar `?ai=` + `?summary=1`. RED incelemesi: sorularda Haiku LLM üretiminde 6/6 haklı, AIG'de 0/4; destelerde 18'in ~6'sı gerçek ret, kalanı tek kart sorunu. Karar: otomatik RED yalnız LLM sorulara (`questionAutoRejectEligible`), desteye hiç (`DECK_AUTO_REJECT_ALLOWED=false`); `autoAction(item, flags, allowReject)`.
 - Mekanik kontrol (22.12): `lib/domain/question-pool/auto-check.ts` `questionAutoCheckIssues` — açıklamada şık harfi/sırası, modelin kendi notu, ekranda bozuk çıkacak formül, yabancı harf, aynı şık. Sorun varsa ONAY satıra BELIRSIZ + "Otomatik kontrol: …" yazılır (`withAutoCheck`), kendiliğinden onaylanmaz; insan onayı engellenmez. Yanlış bilgi ve yazım hatasını YAKALAMAZ. Tanınan formül komutları panelin `lib/math-text.ts` listesinin kopyası.
 - Formül ağırlıklı ders desteleri (Matematik/Geometri/Fizik/Kimya) otomatik karar almaz. Onayı geri alma (`revoke`) otomatik onaylar için de çalışır (`auto_reviewed` sıfırlanır).
+
+## Soru düzeltme (22.12)
+`PUT /api/question-pool/[id]/body` (ADMIN; `stem`, `options`, `key`, `explanation`) yalnız BEKLEYEN soruyu değiştirir; ekranda
+"Bekleyenler → Düzelt" (`features/question-pool/QuestionEditor.tsx`). Onaylı soru: "Onayı geri al" → düzelt → onayla; panel satırı
+aynı kimlikle güncellenir, elle seçilmiş konu korunur. `content_hash` yeniden hesaplanır (aynısı varsa 409 `QUESTION_DUPLICATE`);
+şık ya da cevap değişirse `meta.option_origins` düşer. Haiku rozeti BİLEREK silinmez: silinirse gece kendiliğinden onaylanabilir.
+İşlem kaydı `QUESTION_EDITED` (yalnız alan adları). Formdaki uyarı `questionAutoCheckIssues`; kaydı engellemez.

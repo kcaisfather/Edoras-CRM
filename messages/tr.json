@@ -108,6 +108,7 @@
         "INDIVIDUAL_ACTIVE_SUBSCRIPTION": "Hesapta etkin bir AI Koç hakkı var.",
         "INDIVIDUAL_NOT_DELETABLE": "Bu hesap CRM'den silinemez.",
         "AI_COACH_SCHOOL_NOT_YKS": "AI Koç yalnız YKS kurumunda açılır. LGS, bireysel ve özel öğretmen kurumunda açılamaz.",
+        "QUESTION_DUPLICATE": "Havuzda aynı soru zaten var; kaydedilmedi.",
         "QUESTION_NOT_IN_PANEL": "Soru panelde yok (aktarılamamış).",
         "QUESTION_TOPIC_YKS_ONLY": "Konu yalnız YKS sorusunda seçilir.",
         "QUESTION_TOPIC_INVALID": "Bu konu TYT/AYT kataloğunda yok."

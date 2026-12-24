@@ -116,6 +116,10 @@ migration 300: `panel_modules` katalog (CRM yalnız okur) + `institution_panel_m
   Edoras istek başına önbellekler → değişiklik bir sonraki sayfa yüklemesinde görünür.
 - İşlem kaydı `PANEL_MODULE_CHANGED` (details: `module`, `enabled`). Sunucu: `lib/server/panel-modules.ts` →
   `edoras.ts` `getEdorasPanelModules` / `setEdorasPanelModule`. Test: `panel-modules.test.ts`.
+- **Yeni demo bütün modüller açık doğar (24.12):** `createDemoInstitution` → `openEdorasDemoModules` katalogdaki kapalı gelen
+  modüllere satır yazar. Hariç: `DEMO_EXCLUDED_PANEL_MODULES` (`question_solver`, `duel_open`, `ai_coach_school`, `premium_offer`);
+  müşteriye hazır olmayan yeni modül o listeye eklenir. Satışla doğrudan açılan hesapta açılmaz. Demo ücretliye geçince
+  modüllere DOKUNULMAZ: satılmayanı yönetici elle kapatır.
 - Yeni modül eklemek Edoras işidir (katalog satırı + kod kapısı); CRM kartı katalogdan kendiliğinden listeler.
 
 ## Mesajlaşma yetkileri — Edoras'a YAZAR (`GET/PATCH /api/institutions/{id}/messaging[/teachers]`, 2026-10-21)

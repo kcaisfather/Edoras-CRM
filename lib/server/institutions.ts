@@ -53,6 +53,7 @@ import {
   isEdorasEmailTaken,
   isEdorasInstitutionNameTaken,
   listEdorasInstitutions,
+  openEdorasDemoModules,
   type EdorasInstitution,
 } from "./edoras";
 
@@ -296,7 +297,7 @@ function enrollParams(
 }
 
 /**
- * Demo kurum açar. Sıra: (Edoras) kurum → aktif yıl/dönem → kurum yöneticisi → üyelik, sonra (CRM)
+ * Demo kurum açar. Sıra: (Edoras) kurum → aktif yıl/dönem → kurum yöneticisi → üyelik → modüller, sonra (CRM)
  * DEMO kaydı (bugünden seçilen bitişe; süre kurum bazlı, hazır süre yok — demo-duration.ts). İki veritabanı arasında
  * transaction olmadığından her adım geri alma işini kaydeder; CRM kaydı dahil herhangi bir adım patlarsa Edoras'ta
  * açılanların hepsi silinir. Geçici şifre yalnız bu yanıtta döner, hiçbir yerde saklanmaz.
@@ -342,6 +343,11 @@ export async function createDemoInstitution(
       compensator
     );
 
+    // Demo bütün modülleri açık görsün; satışla açılan hesapta modüller satılana göre elle açılır.
+    const openedModules = options.sale
+      ? []
+      : await openEdorasDemoModules(institutionId, `crm:${staff.fullName?.trim() || staff.userId}`, compensator);
+
     const crmDb = getSupabaseAdminClient();
     const { error } = await crmDb.rpc(
       "crm_enroll_institution",
@@ -364,7 +370,7 @@ export async function createDemoInstitution(
       // Satışta demo tarihi teknik (hesap ücretli açıldı) → yazılmaz.
       details: options.sale
         ? { program: input.program }
-        : { program: input.program, demoEndsAt: demoEndsOn, demoDays: demoLengthDays(today, demoEndsOn) },
+        : { program: input.program, demoEndsAt: demoEndsOn, demoDays: demoLengthDays(today, demoEndsOn), openedModules: openedModules.length },
     });
     return {
       institutionId,

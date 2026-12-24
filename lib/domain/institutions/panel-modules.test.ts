@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  demoPanelModuleKeys,
   isPanelModuleEnableBlocked,
   isShowcaseInstitutionName,
   mergePanelModules,
@@ -45,6 +46,23 @@ describe("mergePanelModules", () => {
     );
     expect(list.map((m) => m.key)).toEqual(["crm", "accounting"]);
     expect(list[0].enabled).toBe(false);
+  });
+});
+
+describe("demoPanelModuleKeys", () => {
+  it("kapalı gelen modülleri açar; varsayılanı açık olana satır yazmaz, hariç tutulanı açmaz", () => {
+    const row = (key: string, default_enabled: boolean | null) => ({ key, default_enabled });
+    expect(
+      demoPanelModuleKeys([
+        row("accounting", false),
+        row("guidance", true),
+        row("mini_test", null),
+        row("question_solver", false),
+        row("duel_open", false),
+        row("ai_coach_school", false),
+        row("premium_offer", false),
+      ])
+    ).toEqual(["accounting", "mini_test"]);
   });
 });
 

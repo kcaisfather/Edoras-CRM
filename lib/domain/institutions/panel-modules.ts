@@ -82,6 +82,27 @@ export function isShowcaseInstitutionName(name: string | null | undefined): bool
   return /^\s*SUNUM\b/i.test(name ?? "");
 }
 
+/**
+ * Yeni demoda KENDİLİĞİNDEN AÇILMAYAN modüller (24.12). Kurum ürünün tamamını görsün diye demo açılırken katalogdaki
+ * bütün modüller açılır; bunlar hariç:
+ *  - yukarıdaki yalnız-sunum modülleri,
+ *  - `ai_coach_school`: koltuk sayısı ve kurum faturasıyla açılır,
+ *  - `premium_offer`: öğrenciye ücretli paket satışı; kurumun göreceği bir özellik değil.
+ * Katalogda olup henüz müşteriye hazır olmayan modül buraya eklenir.
+ */
+export const DEMO_EXCLUDED_PANEL_MODULES: readonly string[] = [
+  ...SHOWCASE_ONLY_PANEL_MODULES,
+  "ai_coach_school",
+  "premium_offer",
+];
+
+/** Yeni demoda satır yazılacak modüller: varsayılanı zaten açık olanlara satır gerekmez. */
+export function demoPanelModuleKeys(catalog: readonly Pick<PanelModuleCatalogRow, "key" | "default_enabled">[]): string[] {
+  return catalog
+    .filter((module) => module.default_enabled !== true && !DEMO_EXCLUDED_PANEL_MODULES.includes(module.key))
+    .map((module) => module.key);
+}
+
 export function isPanelModuleEnableBlocked(key: string, enabled: boolean, institutionName: string | null | undefined): boolean {
   return enabled && SHOWCASE_ONLY_PANEL_MODULES.includes(key) && !isShowcaseInstitutionName(institutionName);
 }

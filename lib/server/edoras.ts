@@ -5,6 +5,7 @@ import { getEdorasAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError } from "@/lib/api/server";
 import type { AcademicPeriod } from "@/lib/domain/institutions/rules";
 import {
+  demoPanelModuleKeys,
   isPanelModuleEnableBlocked,
   mergePanelModules,
   type InstitutionPanelModuleRow,
@@ -376,6 +377,28 @@ export async function getEdorasPanelModules(institutionId: string): Promise<Pane
     (catalog.data ?? []) as PanelModuleCatalogRow[],
     (rows.data ?? []) as InstitutionPanelModuleRow[]
   );
+}
+
+/**
+ * Yeni demoda müşteriye gösterilecek bütün modülleri açar (`demoPanelModuleKeys`). Demo açma zincirinin adımıdır:
+ * geri alma işi yazmadan ÖNCE kaydedilir, sonraki bir adım patlarsa satırlar kurumdan önce silinir. Dönüş: açılanlar.
+ */
+export async function openEdorasDemoModules(institutionId: string, updatedBy: string, compensator: Compensator): Promise<string[]> {
+  const db = getEdorasAdminClient();
+  const { data, error: catalogError } = await db.from("panel_modules").select("key, default_enabled");
+  if (catalogError) throw dbError(catalogError);
+  const keys = demoPanelModuleKeys((data ?? []) as Pick<PanelModuleCatalogRow, "key" | "default_enabled">[]);
+  if (!keys.length) return [];
+  compensator.push("edoras:modules", async () => {
+    const { error } = await db.from("institution_panel_modules").delete().eq("institution_id", institutionId);
+    if (error) throw error;
+  });
+  const { error } = await db.from("institution_panel_modules").upsert(
+    keys.map((key) => ({ institution_id: institutionId, module_key: key, enabled: true, updated_by: updatedBy })),
+    { onConflict: "institution_id,module_key" }
+  );
+  if (error) throw dbError(error);
+  return keys;
 }
 
 /**

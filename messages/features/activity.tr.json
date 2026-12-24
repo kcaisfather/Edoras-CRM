@@ -288,6 +288,7 @@
       "KCA_CONTACT_DELETED": "Network kişisi silindi"
     },
     "detailKeys": {
+      "openedModules": "Açılan modül",
       "amount": "Tutar",
       "amountTry": "TL karşılığı",
       "price": "Bedel",

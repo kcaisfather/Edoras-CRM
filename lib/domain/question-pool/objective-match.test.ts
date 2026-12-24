@@ -47,8 +47,24 @@ describe("resolvePoolSubject", () => {
   });
 
   it("çözülemeyen ÖSYM dersi null döner", () => {
-    expect(resolvePoolSubject("ÖSYM", "AYT.MANTIK.K1183")).toBeNull();
+    expect(resolvePoolSubject("ÖSYM", "YDT.ING.08.02")).toBeNull();
     expect(resolvePoolSubject("ÖSYM", null)).toBeNull();
+  });
+
+  it("AYT'de ikiye ayrılan dersleri, felsefe grubunu ve Maarif kodlu ÖSYM kalıplarını çözer", () => {
+    expect(resolvePoolSubject("ÖSYM", "AYT.COG1.01.08")).toBe("Coğrafya");
+    expect(resolvePoolSubject("ÖSYM", "AYT.COG2.03.28")).toBe("Coğrafya");
+    expect(resolvePoolSubject("ÖSYM", "AYT.TAR1.08.04")).toBe("Tarih");
+    expect(resolvePoolSubject("ÖSYM", "AYT.TAR2.15.07")).toBe("Tarih");
+    expect(resolvePoolSubject("ÖSYM", "AYT.FELSEFE.K1167")).toBe("Felsefe");
+    // Felsefe grubu panelde tek ders: düello alanı "Felsefe" adıyla süzer.
+    expect(resolvePoolSubject("ÖSYM", "AYT.MANTIK.K1183")).toBe("Felsefe");
+    expect(resolvePoolSubject("ÖSYM", "AYT.PSIKOLOJI.K1172")).toBe("Felsefe");
+    expect(resolvePoolSubject("ÖSYM", "AYT.SOSYOLOJI.K1176")).toBe("Felsefe");
+    expect(resolvePoolSubject("ÖSYM", "MAT.9.1.3")).toBe("Matematik");
+    expect(resolvePoolSubject("ÖSYM", "KİM.10.2.7")).toBe("Kimya");
+    expect(resolvePoolSubject("ÖSYM", "FİZ.9.4.2")).toBe("Fizik");
+    expect(resolvePoolSubject("KİM", "KİM.10.2.7")).toBe("Kimya");
   });
 });
 

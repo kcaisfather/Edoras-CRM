@@ -46,7 +46,13 @@ export function programFromPublisher(
 
 export type ObjectiveMatch = { kind: "matched"; objectiveId: number } | { kind: "ambiguous" } | { kind: "not_found" };
 
-const SUBJECT_ABBREVIATIONS: Record<string, string> = { FİZ: "Fizik", MAT: "Matematik", COĞ: "Coğrafya" };
+/** Maarif kodunun ders öneki ("KİM.10.2.7") ve AIG'nin aynı kısaltmayla yazdığı ders alanı. */
+const SUBJECT_ABBREVIATIONS: Record<string, string> = {
+  FİZ: "Fizik",
+  MAT: "Matematik",
+  COĞ: "Coğrafya",
+  KİM: "Kimya",
+};
 
 const CODE_SUBJECTS: Record<string, string> = {
   BIY: "Biyoloji",
@@ -56,12 +62,25 @@ const CODE_SUBJECTS: Record<string, string> = {
   MAT: "Matematik",
   TAR: "Tarih",
   COG: "Coğrafya",
+  // AYT'de ikiye ayrılan sözel dersler.
+  TAR1: "Tarih",
+  TAR2: "Tarih",
+  COG1: "Coğrafya",
+  COG2: "Coğrafya",
+  // Felsefe grubu (AYT Sosyal Bilimler-2): panelin ders listesinde tek ad var ("Felsefe"; düello alanı onunla süzer,
+  // "Mantık" adlı soru hiçbir alana gelmezdi). Hangi dersin sorusu olduğunu konu söyler (AYT Felsefe Grubu / Sembolik Mantık).
+  FELSEFE: "Felsefe",
+  PSIKOLOJI: "Felsefe",
+  SOSYOLOJI: "Felsefe",
+  MANTIK: "Felsefe",
 };
 
 /** AIG'nin `ÖSYM` / `FİZ` gibi ders alanından gerçek ders adı; çözülemezse null. */
 export function resolvePoolSubject(subject: string, objectiveCode: string | null): string | null {
   if (subject !== "ÖSYM") return SUBJECT_ABBREVIATIONS[subject] ?? subject;
   const [family, abbreviation] = (objectiveCode ?? "").split(".");
+  // ÖSYM kalıbı Maarif koduyla da gelir ("MAT.9.1.3"): ders kodun önekindedir.
+  if (SUBJECT_ABBREVIATIONS[family]) return SUBJECT_ABBREVIATIONS[family];
   if (abbreviation === "TUR") return family === "TYT" ? "Türkçe" : family === "AYT" ? "Türk Dili ve Edebiyatı" : null;
   return CODE_SUBJECTS[abbreviation] ?? null;
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionObjections } from "./QuestionObjections";
 import { TopicBadge, TopicPicker, TopiclessFilter } from "./TopicPicker";
+import { TransferRetryBar } from "./TransferRetryBar";
 import { AiReviewBadge, AiReviewFilterBar, AiReviewNote, type AiCounts, type AiFilterValue } from "@/features/ai-review";
 
 type Difficulty = "easy" | "medium" | "hard";
@@ -204,6 +205,21 @@ export function QuestionPoolReview() {
           onChange={(next) => {
             setItems(null);
             setTopiclessOnly(next);
+          }}
+        />
+      ) : null}
+
+      {view === "pending" ? (
+        <TransferRetryBar
+          onStart={() => {
+            setError(null);
+            setNotice(null);
+          }}
+          onDone={(message, interrupted) => {
+            if (interrupted) setError("Yeniden deneme yarıda kaldı; düğmeye tekrar basabilirsiniz.");
+            setNotice(message);
+            void load();
+            void loadCounts();
           }}
         />
       ) : null}

@@ -876,7 +876,7 @@ export async function findEdorasObjectiveCandidates(code: string): Promise<Objec
 
 export type EdorasMiniTestQuestion = {
   crm_question_id: string;
-  /** Boş = kazanımı güvenle eşleşmeyen AIG sorusu; o zaman `topic_id` dolu gelir (`AIG_TOPIC_MAP`). */
+  /** Boş = kazanımı güvenle eşleşmeyen AIG sorusu; o zaman `topic_id` dolu gelir (`aigTopicId`). */
   objective_id: number | null;
   /**
    * Panel migration 478. Verilmezse panel tetikleyicisi kazanımın konu bağından seçer; verilirse aynen yazılır
@@ -927,6 +927,15 @@ export async function listEdorasActiveMiniTestTopics(crmQuestionIds: string[]): 
   return new Map(
     ((data ?? []) as { crm_question_id: string; topic_id: number | null }[]).map((r) => [r.crm_question_id, r.topic_id]),
   );
+}
+
+/** Panelde satırı olan (etkin ya da pasif) soruların CRM kimlikleri: "hiç aktarılmamış" ile "geri alınmış" ayrımı. */
+export async function listEdorasMiniTestCrmQuestionIds(): Promise<Set<string>> {
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<{ crm_question_id: string }>((a, b) =>
+    db.from("mini_test_questions").select("crm_question_id").order("id").range(a, b),
+  );
+  return new Set(rows.map((r) => r.crm_question_id));
 }
 
 /** Konusu boş, etkin YKS sorularının CRM kimlikleri (onay ekranı "Konusuz" süzgeci). */

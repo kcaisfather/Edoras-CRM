@@ -28,6 +28,8 @@ export const AUDIT_ACTIONS = [
   "QUESTION_EDITED",
   // Onaylı sorunun paneldeki konusu elle seçildi (04.12): yeni ve önceki konu kimliği yazılır.
   "QUESTION_TOPIC_SET",
+  // Aktarılamayan sorular yeniden denendi (24.12): yalnız sayılar yazılır (aktarılan, kendiliğinden onaylanan, bulunamayan).
+  "QUESTION_TRANSFER_RETRIED",
   // Bilgi kartı havuzu: deste onay/red (karar + panele aktarım + çıkarılan kart sayısı) ve onayın geri alınması.
   "FLASHCARD_DECK_DECIDED",
   "FLASHCARD_DECK_APPROVAL_REVOKED",

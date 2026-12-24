@@ -6,10 +6,11 @@ import { isWellFormedBody, questionContentHash, type QuestionBody, type Question
 import { questionAutoCheckIssues } from "@/lib/domain/question-pool/auto-check";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
 import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
-import { AIG_TOPIC_MAP } from "@/lib/domain/question-pool/aig-topic-map";
+import { aigTopicId } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
 import { applyQuestionEdit, changedQuestionFields } from "@/lib/domain/question-pool/edit";
+import { hasKnownPanelTarget, retryAutoApprovable } from "@/lib/domain/question-pool/transfer-retry";
 import type { IngestBatchInput, QuestionDecisionInput, QuestionEditInput } from "@/lib/domain/question-pool/schemas";
 import {
   autoAction,
@@ -27,9 +28,11 @@ import { recordAudit, recordSystemAudit } from "./audit";
 import { createCompensator, type Compensator } from "./compensation";
 import {
   deactivateEdorasMiniTestQuestion,
+  fetchAll,
   findEdorasObjectiveCandidates,
   getEdorasMiniTestQuestionTopic,
   listEdorasActiveMiniTestTopics,
+  listEdorasMiniTestCrmQuestionIds,
   listEdorasObjectiveTopicLinks,
   listEdorasTopiclessMiniTestQuestionIds,
   listEdorasYksCatalogTopics,
@@ -300,7 +303,9 @@ export type PanelTransfer = "transferred" | "ambiguous" | "not_found";
 /**
  * Eşleşmeyen soru onaylı kalır ama panele gitmez. `meta` (dayanak soru, çeldirici kökenleri) panele HİÇ gitmez.
  * Sınav üreticiden gelir (`row.program`): adaylar onunla süzülür ve panele aynen yazılır; CRM sınavı tahmin etmez.
- * Kazanımı eşleşmeyen ÖSYM AIG kodu konusu biliniyorsa (`AIG_TOPIC_MAP`) kazanımsız, konulu aktarılır (04.12).
+ * Kazanımı eşleşmeyen AIG kodu konusu biliniyorsa (`aigTopicId`) kazanımsız, konulu aktarılır (04.12; ünite tablosu 24.12).
+ * Konu, kazanım ÖSYM eşleme listesinden gelmediyse eşleşen soruya da yazılır: Maarif kazanımının (MAT.9.1.3) panelde
+ * birden çok konu bağı var, panel kuralı böyle kazanımda konuyu boş bırakır; kalıbın konusu ise bellidir.
  */
 async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const subject = resolvePoolSubject(row.subject, row.objective_code);
@@ -310,12 +315,12 @@ async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const match = mappedId
     ? ({ kind: "matched", objectiveId: mappedId } as const)
     : matchPoolObjective(subject, await findEdorasObjectiveCandidates(row.objective_code), row.program);
-  const topicOnly = match.kind !== "matched" && row.program === "yks" ? AIG_TOPIC_MAP.get(row.objective_code) : undefined;
-  if (match.kind !== "matched" && topicOnly === undefined) return match.kind;
+  const aigTopic = !mappedId && row.source === "AIG" && row.program === "yks" ? aigTopicId(row.objective_code, row.model) : undefined;
+  if (match.kind !== "matched" && aigTopic === undefined) return match.kind;
   await upsertEdorasMiniTestQuestion({
     crm_question_id: row.id,
     objective_id: match.kind === "matched" ? match.objectiveId : null,
-    ...(topicOnly !== undefined ? { topic_id: topicOnly } : {}),
+    ...(aigTopic !== undefined ? { topic_id: aigTopic } : {}),
     variant_group: variantGroupOf(row.source, row.model),
     program: row.program,
     subject,
@@ -601,5 +606,143 @@ export async function applyQuestionAiReviews(
       result.failed++;
     }
   }
+  return result;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Aktarılamayan soruların yeniden denenmesi (24.12). Kurallar ve neden: `lib/domain/question-pool/transfer-retry.ts`.
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type TransferRetryResult = {
+  /** Onaylıydı, panelde satırı yoktu; şimdi aktarıldı. */
+  transferred: number;
+  /** Bekliyordu, ön incelemesi onaydı; şimdi kendiliğinden onaylanıp aktarıldı. */
+  autoApproved: number;
+  /** Denendi, panelde karşılığı yine bulunamadı (onayı varsa durur, bekliyorsa beklemeye döner). */
+  unmatched: number;
+  failed: number;
+  /** Sıradaki çağrının `after` değeri; null = denenecek soru kalmadı. */
+  next: string | null;
+};
+
+type RetryLightRow = {
+  id: string;
+  status: "PENDING" | "APPROVED";
+  source: "AIG" | "LLM";
+  program: QuestionProgram;
+  subject: string;
+  objective_code: string | null;
+  model: string;
+  ai_verdict: AiVerdict | null;
+  ai_confidence: number | null;
+  ai_reviewed_at: string | null;
+};
+type RetryFullRow = PoolRow & { status: "PENDING" | "APPROVED"; ai_model: string | null };
+
+/** Bir çağrıda işlenen soru sayısı: soru başına birkaç veritabanı gidiş gelişi var, çağrı bir dakikayı aşmasın. */
+const TRANSFER_RETRY_BATCH = 40;
+
+/** Bir yöneticinin onayını geri aldığı ya da içeriğini düzelttiği sorular: yeniden denemede kendiliğinden onaylanmaz. */
+async function listStaffTouchedQuestionIds(): Promise<Set<string>> {
+  const admin = getSupabaseAdminClient();
+  const rows = await fetchAll<{ entity_id: string | null }>((a, b) =>
+    admin
+      .from("crm_audit_logs")
+      .select("entity_id")
+      .eq("entity_type", "question")
+      .in("action", ["QUESTION_APPROVAL_REVOKED", "QUESTION_EDITED"])
+      .order("id")
+      .range(a, b),
+  );
+  return new Set(rows.flatMap((r) => (r.entity_id ? [r.entity_id] : [])));
+}
+
+/**
+ * Panele ulaşamamış soruları yeniden dener; parça parça çalışır (`after` = önceki çağrının `next` değeri).
+ * - Onaylı ama panelde satırı olmayan soru: yalnız aktarılır (karar zaten verilmiş).
+ * - Bekleyen kalıp (AIG) sorusu: gece kuralıyla onaylanabilecekse (`retryAutoApprovable`) ön inceleme adına onaylanır;
+ *   aktarılamazsa onay geri alınır. Dil modeli sorusu, geri alınmış ya da düzeltilmiş soru burada onaylanmaz.
+ */
+export async function retryUntransferredQuestions(
+  staff: StaffContext,
+  options: { after?: string | null; limit?: number } = {},
+  flags: AutoDecisionFlags = readAutoDecisionFlags(process.env)
+): Promise<TransferRetryResult> {
+  const admin = getSupabaseAdminClient();
+  const limit = options.limit ?? TRANSFER_RETRY_BATCH;
+  const [light, panelIds, touched] = await Promise.all([
+    fetchAll<RetryLightRow>((a, b) => {
+      const query = admin
+        .from("crm_question_pool")
+        .select("id, status, source, program, subject, objective_code, model, ai_verdict, ai_confidence, ai_reviewed_at")
+        .in("status", ["APPROVED", "PENDING"]);
+      return (options.after ? query.gt("id", options.after) : query).order("id").range(a, b);
+    }),
+    listEdorasMiniTestCrmQuestionIds(),
+    listStaffTouchedQuestionIds(),
+  ]);
+  const target = (row: RetryLightRow) => ({
+    source: row.source,
+    program: row.program,
+    subject: row.subject,
+    objectiveCode: row.objective_code,
+    model: row.model,
+  });
+  // Mekanik kontrol gövde ister; aday seçiminde 0 sayılır, gövde okununca yeniden bakılır.
+  const candidates = light.filter((row) =>
+    panelIds.has(row.id)
+      ? false
+      : row.status === "APPROVED"
+        ? hasKnownPanelTarget(target(row))
+        : retryAutoApprovable(
+            { ...target(row), aiVerdict: row.ai_verdict, aiConfidence: row.ai_confidence, aiReviewed: row.ai_reviewed_at !== null },
+            flags,
+            { hasPanelRow: false, touchedByStaff: touched.has(row.id), checkIssueCount: 0 },
+          ),
+  );
+  const batch = candidates.slice(0, limit);
+  const result: TransferRetryResult = {
+    transferred: 0,
+    autoApproved: 0,
+    unmatched: 0,
+    failed: 0,
+    next: candidates.length > batch.length ? batch[batch.length - 1].id : null,
+  };
+  if (batch.length === 0) return result;
+
+  const { data, error } = await admin
+    .from("crm_question_pool")
+    .select(`${POOL_COLUMNS}, status, ai_model`)
+    .in("id", batch.map((row) => row.id));
+  if (error) throw dbError(error);
+  const fullById = new Map(((data ?? []) as RetryFullRow[]).map((row) => [row.id, row]));
+
+  for (const { id } of batch) {
+    const row = fullById.get(id);
+    if (!row) continue; // bu arada silinmiş
+    try {
+      if (row.status === "APPROVED") {
+        if ((await transferToPanel(row)) === "transferred") result.transferred++;
+        else result.unmatched++;
+        continue;
+      }
+      if (questionAutoCheckIssues(row.body).length > 0) continue; // mekanik kontrolden geçemeyen soru insanda kalır
+      const decided = await decideCore(id, { decision: "APPROVED", review_note: null }, { kind: "ai", model: row.ai_model ?? "bilinmiyor" });
+      if (decided.panelTransfer === "transferred") result.autoApproved++;
+      else {
+        await undoAutoApproval(id);
+        result.unmatched++;
+      }
+    } catch (itemError) {
+      console.error(`[question-pool] yeniden deneme: ${id}`, itemError instanceof Error ? itemError.message : itemError);
+      result.failed++;
+    }
+  }
+
+  await recordAudit(staff, {
+    action: "QUESTION_TRANSFER_RETRIED",
+    entityType: "question",
+    details: { transferred: result.transferred, autoApproved: result.autoApproved, unmatched: result.unmatched, failed: result.failed },
+  });
   return result;
 }

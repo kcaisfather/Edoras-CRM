@@ -187,6 +187,7 @@
       "QUESTION_APPROVAL_REVOKED": "Havuz sorusunun onayı geri alındı",
       "QUESTION_EDITED": "Havuz sorusu düzeltildi",
       "QUESTION_TOPIC_SET": "Havuz sorusunun konusu seçildi",
+      "QUESTION_TRANSFER_RETRIED": "Aktarılamayan havuz soruları yeniden denendi",
       "FLASHCARD_DECK_DECIDED": "Bilgi kartı destesi karara bağlandı",
       "FLASHCARD_DECK_APPROVAL_REVOKED": "Bilgi kartı destesinin onayı geri alındı",
       "CAMPAIGN_CODE_CREATED": "Kampanya kodu oluşturuldu",

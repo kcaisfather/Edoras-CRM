@@ -30,6 +30,26 @@ göndermediği için korunur, kazanım değişirse panel tetikleyicisi yeniden h
 Denetim kaydı `QUESTION_TOPIC_SET` (yeni + önceki konu). Yalnız YKS + panelde satırı olan onaylı soru. Sorgular yerel PostgREST'te
 sınandı; tarayıcı turu yapılmadı.
 
+## Kalıp sorusunun konusu + aktarılamayanları yeniden deneme (24.12; migration YOK)
+Neden: 04.12'de dondurulan kod → konu listesi (`AIG_TOPIC_MAP`, 109 kod) sonradan eklenen kalıpları bilmiyordu, ders
+çözümü de (`resolvePoolSubject`) felsefe grubu, Tarih-1/2, Coğrafya-1/2 ve ÖSYM dersli Maarif kodlarını (MAT.9.1.3)
+tanımıyordu → 24.12'de 99 kodun 416 sorusu Haiku onayına rağmen panele gidemedi; elle onaylanan 32 soru da panelde yoktu.
+- Konu artık `aigTopicId(code, model)` ile bulunur (`lib/domain/question-pool/aig-topic-map.ts`): kalıp istisnası →
+  dondurulmuş liste → Maarif kodu tablosu → felsefe grubu (`AYT.MANTIK.K1185`: K'den sonraki sayı konu kimliği, 1163–1185)
+  → ÜNİTE tablosu (kodun ilk üç parçası, 210 ünite; üreticinin `aig/units.ts` tablosuyla aynı kaynak). Aynı üniteye yeni
+  kod eklenince CRM'de değişiklik gerekmez; YENİ ünite / yeni Maarif kodu için tabloya satır eklenir.
+- Maarif kodlu kalıp panelde gerçek kazanıma bağlanır (`learning_objectives`); kazanımın birden çok konu bağı olduğu için
+  panel kuralı konuyu boş bırakırdı → konu tablodan ayrıca yazılır. ÖSYM kazanım listesinden (`OSYM_OBJECTIVE_MAP`) gelen
+  eşleşmede konu yine panelin bağından gelir.
+- Felsefe grubunun dördü de panele "Felsefe" ders adıyla yazılır (panelin düello alan süzgeci yalnız bu adı tanır);
+  hangi dersin sorusu olduğunu konu söyler.
+- Gece ön incelemesi bir soruya yalnız bir kez baktığı için tablo büyüyünce birikmiş sorular kendiliğinden akmaz:
+  "Bekleyenler → Aktarılamayanları yeniden dene" (`POST /api/question-pool/retry-transfer`, ADMIN; 40'lık parçalarla,
+  `next` boşalana dek). Onaylı ama panelde satırı olmayan soru yalnız aktarılır; bekleyen KALIP sorusu gece kuralıyla
+  (ONAY + eşik + bayrak + mekanik kontrol) onaylanır. Onaylanmayanlar: dil modeli sorusu, panelde satırı olan (onayı geri
+  alınmış), bir yöneticinin geri aldığı ya da düzelttiği soru, konusu bilinmeyen kod (YDT). Kurallar
+  `lib/domain/question-pool/transfer-retry.ts`; işlem kaydı `QUESTION_TRANSFER_RETRIED` (yalnız sayılar).
+
 ## Önceki kökler ucu (04.12)
 `GET /api/cron/question-pool?objective_codes=a,b` (CRON_SECRET): verilen kodlardaki bekleyen + onaylı LLM soru kökleri (kod başına
 en yeni 20, en çok 20 kod, kök 400 karakter; şık/anahtar YOK). Üretici (`edoras-soru-havuzu` `llm/existing.ts`) aynı kazanımın

@@ -74,6 +74,11 @@ export const questionTopicSchema = z.object({
   topicId: z.number().int().positive(),
 });
 
+/** Yeniden deneme parça parça çalışır: `after` bir önceki çağrının döndürdüğü `next`. */
+export const transferRetrySchema = z.object({
+  after: z.string().uuid().nullish(),
+});
+
 export type IngestBatchInput = z.infer<typeof ingestBatchSchema>;
 export type QuestionEditInput = z.infer<typeof questionEditSchema>;
 export type QuestionDecisionInput = z.infer<typeof questionDecisionSchema>;

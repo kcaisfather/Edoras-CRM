@@ -43,6 +43,9 @@ tanımıyordu → 24.12'de 99 kodun 416 sorusu Haiku onayına rağmen panele gid
   eşleşmede konu yine panelin bağından gelir.
 - Felsefe grubunun dördü de panele "Felsefe" ders adıyla yazılır (panelin düello alan süzgeci yalnız bu adı tanır);
   hangi dersin sorusu olduğunu konu söyler.
+- Geometri kodları (`TYT.GEO.*`, `AYT.GEO.*`) panele "Matematik", Din Kültürü kodları (`TYT.DIN.*`) "Din Kültürü ve Ahlak
+  Bilgisi" ders adıyla yazılır (24.12 akşam; üretici boş konular için 101 kalıp ekledi, `edoras-soru-havuzu` `ce2046e`).
+  Kod ailesine YENİ ders kısaltması eklenince `CODE_SUBJECTS`'e satır eklenmezse soru "aktarılamayan" olarak bekler.
 - Gece ön incelemesi bir soruya yalnız bir kez baktığı için tablo büyüyünce birikmiş sorular kendiliğinden akmaz:
   "Bekleyenler → Aktarılamayanları yeniden dene" (`POST /api/question-pool/retry-transfer`, ADMIN; 40'lık parçalarla,
   `next` boşalana dek). Onaylı ama panelde satırı olmayan soru yalnız aktarılır; bekleyen KALIP sorusu gece kuralıyla

@@ -60,8 +60,11 @@ const CODE_SUBJECTS: Record<string, string> = {
   KIM: "Kimya",
   FEL: "Felsefe",
   MAT: "Matematik",
+  // Geometri panelin ders listesinde ayrı ad değil: konuları "TYT Geometri" / "AYT Geometri" altında, dersi Matematik.
+  GEO: "Matematik",
   TAR: "Tarih",
   COG: "Coğrafya",
+  DIN: "Din Kültürü ve Ahlak Bilgisi",
   // AYT'de ikiye ayrılan sözel dersler.
   TAR1: "Tarih",
   TAR2: "Tarih",

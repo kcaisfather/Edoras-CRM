@@ -38,6 +38,12 @@ describe("resolvePoolSubject", () => {
     expect(resolvePoolSubject("ÖSYM", "TYT.TAR.03.01")).toBe("Tarih");
   });
 
+  it("Geometri Matematik dersine, Din Kültürü kendi dersine çözülür", () => {
+    expect(resolvePoolSubject("ÖSYM", "TYT.GEO.01.04")).toBe("Matematik");
+    expect(resolvePoolSubject("ÖSYM", "AYT.GEO.04.08")).toBe("Matematik");
+    expect(resolvePoolSubject("ÖSYM", "TYT.DIN.02.03")).toBe("Din Kültürü ve Ahlak Bilgisi");
+  });
+
   it("ÖSYM eşleme listesindeki her kodun dersi çözülür, metni yanlış çıkan kodlar listede yok", () => {
     expect(OSYM_OBJECTIVE_MAP.size).toBe(38);
     for (const code of OSYM_OBJECTIVE_MAP.keys()) expect(resolvePoolSubject("ÖSYM", code)).not.toBeNull();

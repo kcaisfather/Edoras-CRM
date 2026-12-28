@@ -9,8 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isHeardFrom } from "@/lib/domain/individual/campaign-codes";
 import { DAILY_METRICS, type DailyRow } from "@/lib/domain/individual/daily-report";
+import { DOWNLOAD_STORES, downloadTotal, type DownloadStore } from "@/lib/domain/individual/store-downloads";
 import { cn } from "@/lib/utils";
-import { useDailyReport, useDailySignups } from "../queries";
+import { useDailyReport, useDailySignups, useStoreDownloads } from "../queries";
 import { IndividualAccessGuard } from "./IndividualAccessGuard";
 import { formatIsoDay, formatTimestampDayTime } from "./format";
 
@@ -30,6 +31,14 @@ function DailyReportContent() {
   const t = useTranslations("individual.dailyReport");
   const q = useDailyReport();
   const data = q.data;
+  const downloads = useStoreDownloads();
+  const downloadDays = new Map(downloads.data?.days.map((d) => [d.day, d]));
+  const downloadProblems = downloads.isError
+    ? [t("downloads.unavailable")]
+    : DOWNLOAD_STORES.flatMap((s) => {
+        const state = downloads.data?.[s];
+        return state && state !== "ok" ? [`${t(`cols.${s}`)}: ${t(`downloads.${state}`)}`] : [];
+      });
   const [openDay, setOpenDay] = useState<string | null>(null);
 
   return (
@@ -43,6 +52,11 @@ function DailyReportContent() {
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         {t("scopeNote")}
       </p>
+      {downloadProblems.map((text) => (
+        <p key={text} role="status" className="text-xs text-muted-foreground">
+          {text}
+        </p>
+      ))}
       {q.isLoading ? (
         <Skeleton className="h-64 w-full rounded-2xl" />
       ) : q.isError || !data ? (
@@ -61,6 +75,11 @@ function DailyReportContent() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("cols.day")}</TableHead>
+                {DOWNLOAD_STORES.map((s) => (
+                  <TableHead key={s} className="text-right">
+                    {t(`cols.${s}`)}
+                  </TableHead>
+                ))}
                 {DAILY_METRICS.map((m) => (
                   <TableHead key={m} className="text-right">
                     {t(`cols.${m}`)}
@@ -73,6 +92,7 @@ function DailyReportContent() {
                 <DayRows
                   key={row.day}
                   row={row}
+                  downloads={downloadDays.get(row.day)}
                   open={openDay === row.day}
                   onToggle={() => setOpenDay((d) => (d === row.day ? null : row.day))}
                 />
@@ -81,6 +101,11 @@ function DailyReportContent() {
             <TableFooter>
               <TableRow>
                 <TableCell className="font-semibold">{t("total")}</TableCell>
+                {DOWNLOAD_STORES.map((s) => (
+                  <TableCell key={s} className="text-right font-semibold tabular-nums">
+                    {(downloads.data ? downloadTotal(downloads.data, s) : null) ?? "—"}
+                  </TableCell>
+                ))}
                 {DAILY_METRICS.map((m) => (
                   <TableCell key={m} className="text-right font-semibold tabular-nums">
                     {data.totals[m]}
@@ -95,7 +120,21 @@ function DailyReportContent() {
   );
 }
 
-function DayRows({ row, open, onToggle }: { row: DailyRow; open: boolean; onToggle: () => void }) {
+function DownloadCell({ value }: { value: number | null | undefined }) {
+  return <TableCell className={cn("text-right tabular-nums", value ? "font-medium" : "text-muted-foreground")}>{value ?? "—"}</TableCell>;
+}
+
+function DayRows({
+  row,
+  downloads,
+  open,
+  onToggle,
+}: {
+  row: DailyRow;
+  downloads: Record<DownloadStore, number | null> | undefined;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const panelId = `daily-signups-${row.day}`;
   const label = formatIsoDay(row.day);
   return (
@@ -117,6 +156,9 @@ function DayRows({ row, open, onToggle }: { row: DailyRow; open: boolean; onTogg
             <span className="pl-5">{label}</span>
           )}
         </TableCell>
+        {DOWNLOAD_STORES.map((s) => (
+          <DownloadCell key={s} value={downloads?.[s]} />
+        ))}
         {DAILY_METRICS.map((m) => (
           <TableCell key={m} className={cn("text-right tabular-nums", row[m] === 0 ? "text-muted-foreground" : "font-medium")}>
             {row[m]}
@@ -125,7 +167,7 @@ function DayRows({ row, open, onToggle }: { row: DailyRow; open: boolean; onTogg
       </TableRow>
       {open ? (
         <TableRow id={panelId}>
-          <TableCell colSpan={DAILY_METRICS.length + 1} className="bg-muted/20">
+          <TableCell colSpan={DAILY_METRICS.length + DOWNLOAD_STORES.length + 1} className="bg-muted/20">
             <DaySignups day={row.day} />
           </TableCell>
         </TableRow>

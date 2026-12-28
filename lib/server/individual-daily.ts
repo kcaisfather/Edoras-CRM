@@ -10,6 +10,8 @@ import {
   type DailySignup,
   type IndividualSummary,
 } from "@/lib/domain/individual/daily-report";
+import { clampDownloadRange, latestDownload } from "@/lib/domain/individual/store-downloads";
+import { addDays } from "@/lib/domain/institutions/rules";
 import {
   getEdorasDailySignupStudents,
   getEdorasProfileEmails,
@@ -18,6 +20,7 @@ import {
   listEdorasSandboxUserIds,
   listEdorasSignupEventsOn,
 } from "./edoras";
+import { requestPanelStoreDownloads } from "./individual-panel";
 
 /** Bireysel günlük rapor (28.12): sayılar + o gün kayıt olanlar. Kurallar lib/domain/individual/daily-report.ts. */
 
@@ -48,14 +51,29 @@ export async function getDailyReport(range: DayRange): Promise<DailyReport> {
   };
 }
 
+/** Son 14 günde her mağazanın açıkladığı en yeni gün. Hata raporu düşürmez. */
+async function latestDownloadsOrNull(to: string): Promise<IndividualSummary["downloads"]> {
+  try {
+    const report = await requestPanelStoreDownloads(clampDownloadRange({ from: addDays(to, -13), to }));
+    return { ios: latestDownload(report, "ios"), android: latestDownload(report, "android") };
+  } catch (err) {
+    console.error("[reports] indirme sayıları okunamadı", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /** Sabah e-postasının özeti: dün biten dönem ve önceki dönem; yalnız sayılar. */
 export async function getIndividualSummary(periodDays: number): Promise<IndividualSummary> {
   const { current, previous } = summaryRanges(periodDays);
-  const { events, starts, excluded } = await load({ from: previous.from, to: current.to });
+  const [{ events, starts, excluded }, downloads] = await Promise.all([
+    load({ from: previous.from, to: current.to }),
+    latestDownloadsOrNull(current.to),
+  ]);
   return {
     range: current,
     current: buildRangeTotals(current, events, starts, excluded),
     previous: buildRangeTotals(previous, events, starts, excluded),
+    downloads,
   };
 }
 

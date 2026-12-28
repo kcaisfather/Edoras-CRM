@@ -34,7 +34,7 @@ Gün gün dört sayı: yeni kayıt, uygulamayı açan, deneme ekleyen, AI Koç b
 - Sayılmayan: `edorasapp.ai` / `edorasdemo.com` e-postalı hesaplar ve mağazanın deneme ortamında alım yapmış hesaplar. "AI Koç başlatan" ücretsiz deneme haftasını içerir, hediyeyi içermez; bu yüzden gelir göstergesi değildir.
 - Hesabını silen geçmiş günlerden de düşer.
 - Sabah e-postası: zamanlanmış raporun `individualDaily` bölümü (bkz. [[reports]]); dün ve önceki gün, yalnız sayı, isim yok.
-- Açık: indirme sayıları (App Store / Google Play yalnız sayı verir) bağlanmadı.
+- İndirme sayıları: `GET /api/individual/store-downloads` → panelin bireysel sunucusu (`/api/public/crm-individual/store-downloads`, YKS `lib/store-downloads.ts`; mağaza anahtarları yalnız orada). Ayrı istek: mağaza kapalıyken rapor çalışır. "—" = mağaza o günü açıklamadı (App Store ertesi gün, Google Play 3–7 gün). Okul öğrencileri ve veliler dahil. Uzun aralıkta son 62 gün. E-postada her mağazanın son açıkladığı gün tarihiyle yazılır.
 
 ## Kanal raporu (`/individual/channel-report`)
 

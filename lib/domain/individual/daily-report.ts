@@ -6,10 +6,11 @@
  * - "Kişi" sayıları o gün içinde TEKİLDİR; kayıt ve AI Koç satırı adettir.
  * - Deneme hesapları sayılmaz: `isTestAccount` (şirket / demo e-postası) ve mağazanın deneme ortamında alım yapmış hesaplar.
  * - Hesabını silenin olayları da silinir: geçmiş günün sayısı sonradan azalabilir.
- * - İndirme sayısı burada yok (mağazalar yalnız sayı verir, ayrı kaynak).
+ * - İndirme sayıları ayrı kaynaktan gelir: store-downloads.ts.
  */
 import { addDays, todayIso } from "@/lib/domain/institutions/rules";
 import type { DayRange } from "./channel-report";
+import type { DownloadStore } from "./store-downloads";
 
 export interface PersonEventRow {
   user_id: string;
@@ -124,6 +125,8 @@ export interface IndividualSummary {
   range: DayRange;
   current: DailyTotals;
   previous: DailyTotals;
+  /** Mağazaların en son açıkladığı gün; okunamadıysa null (rapor yine gider). */
+  downloads: Record<DownloadStore, { day: string; count: number } | null> | null;
 }
 
 export const DAILY_METRICS = ["signups", "active", "examAdders", "coachStarts"] as const satisfies readonly (keyof DailyTotals)[];

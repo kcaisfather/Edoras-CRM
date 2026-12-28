@@ -150,8 +150,13 @@
   },
   "dailyReport": {
     "title": "Günlük rapor",
-    "description": "Bireysel öğrencilerde gün gün kayıt, kullanım ve AI Koç sayıları. Kayıt olan bir güne basınca o gün kayıt olanlar açılır.",
-    "scopeNote": "Edoras'ın kendi hesapları, mağaza inceleme hesapları ve demo hesapları sayılmaz. AI Koç sütununda ücretsiz deneme haftası da vardır, hediyeler yoktur. Hesabını silen öğrenci geçmiş günlerden de düşer.",
+    "description": "Gün gün indirme sayıları ile bireysel öğrencilerin kayıt, kullanım ve AI Koç sayıları. Kayıt olan bir güne basınca o gün kayıt olanlar açılır.",
+    "scopeNote": "Edoras'ın kendi hesapları, mağaza inceleme hesapları ve demo hesapları sayılmaz. AI Koç sütununda ücretsiz deneme haftası da vardır, hediyeler yoktur. Hesabını silen öğrenci geçmiş günlerden de düşer. İndirmelere okul öğrencileri ve veliler de dahildir; mağazalar kimin indirdiğini söylemez. App Store sayıyı ertesi gün, Google Play 3–7 gün sonra açıklar; açıklanmamış gün \"—\" görünür.",
+    "downloads": {
+      "not_configured": "indirme sayısı henüz bağlanmadı.",
+      "unauthorized": "mağaza sayıları okumamıza izin vermedi.",
+      "unavailable": "İndirme sayıları şu an alınamadı."
+    },
     "total": "Toplam",
     "signupsEmpty": "Bu gün kayıt olan öğrenci yok.",
     "unknownName": "Ad yok",
@@ -160,6 +165,8 @@
     "heardFrom": "Nereden duydu: {source}",
     "cols": {
       "day": "Gün",
+      "ios": "App Store indirme",
+      "android": "Google Play indirme",
       "signups": "Yeni kayıt",
       "active": "Uygulamayı açan",
       "examAdders": "Deneme ekleyen",

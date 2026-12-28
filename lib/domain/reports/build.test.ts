@@ -228,7 +228,7 @@ describe("satır sınırı", () => {
 
 describe("individualDaily", () => {
   const totals = (signups: number) => ({ signups, active: 5, examAdders: 2, coachStarts: 1 });
-  const individual = { range: { from: "2026-09-25", to: "2026-09-25" }, current: totals(3), previous: totals(0) };
+  const individual = { range: { from: "2026-09-25", to: "2026-09-25" }, current: totals(3), previous: totals(0), downloads: { ios: { day: "2026-09-24", count: 12 }, android: null } };
   it("sayıları önceki günle yazar; yalnız yönetici alıcıya gider", () => {
     const [s] = buildReportSections({ ...source, individual }, ["individualDaily"], ADMIN, { periodDays: 1, now: NOW });
     expect(s.count).toBe(3);
@@ -238,6 +238,8 @@ describe("individualDaily", () => {
       "Uygulamayı açan: 5",
       "Deneme ekleyen: 2",
       "AI Koç başlatan (ücretsiz deneme dahil): 1",
+      "App Store indirme: 12",
+      "Google Play indirme: henüz açıklanmadı",
     ]);
     expect(s.lines[1].detail).toBe("önceki gün 0");
     expect(buildReportSections({ ...source, individual }, ["individualDaily"], AGENT, { periodDays: 1, now: NOW })).toEqual([]);

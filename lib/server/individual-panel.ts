@@ -17,6 +17,13 @@ import {
   type StoreResyncResult,
 } from "@/lib/domain/individual/panel-actions";
 import { AI_COST_PATH, AI_COST_TIMEOUT_MS, parseAiCostReport, type AiCostReport } from "@/lib/domain/individual/ai-cost";
+import type { DayRange } from "@/lib/domain/individual/channel-report";
+import {
+  STORE_DOWNLOADS_PATH,
+  STORE_DOWNLOADS_TIMEOUT_MS,
+  parseStoreDownloads,
+  type StoreDownloads,
+} from "@/lib/domain/individual/store-downloads";
 import {
   SCHOOL_MERGE_PATH,
   SCHOOL_REPORT_PDF_PATH,
@@ -121,6 +128,13 @@ export async function requestPanelAccountDelete(userId: string, acknowledgeSubsc
 export async function requestPanelAiCost(month: string): Promise<AiCostReport> {
   const { status, body } = await postToPanel(AI_COST_PATH, { month }, { timeoutMs: AI_COST_TIMEOUT_MS });
   return unwrap(interpretPanelJsonResponse(status, body, parseAiCostReport, "ai-cost"));
+}
+
+// ── Mağaza indirmeleri (günlük rapor, 28.12) ───────────────────────────────────────────────────
+
+export async function requestPanelStoreDownloads(range: DayRange): Promise<StoreDownloads> {
+  const { status, body } = await postToPanel(STORE_DOWNLOADS_PATH, range, { timeoutMs: STORE_DOWNLOADS_TIMEOUT_MS });
+  return unwrap(interpretPanelJsonResponse(status, body, parseStoreDownloads, "store-downloads"));
 }
 
 // ── Okul raporları (görev 127) ─────────────────────────────────────────────────────────────────

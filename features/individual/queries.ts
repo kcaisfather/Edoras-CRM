@@ -15,6 +15,7 @@ export const individualKeys = {
   channelReport: (from: string, to: string) => [...individualKeys.all, "channel-report", from, to] as const,
   dailyReport: (from: string, to: string) => [...individualKeys.all, "daily-report", from, to] as const,
   dailySignups: (day: string) => [...individualKeys.all, "daily-signups", day] as const,
+  storeDownloads: (from: string, to: string) => [...individualKeys.all, "store-downloads", from, to] as const,
   webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
   storeSubscriptions: (q: StoreSubscriptionQuery) =>
     [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
@@ -80,6 +81,19 @@ export function useDailyReport() {
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
+  });
+}
+
+/** İndirme sayıları ayrı istek: mağaza yavaş ya da kapalıyken raporun kalanı beklemez. */
+export function useStoreDownloads() {
+  const enabled = useAdminEnabled();
+  const { from, to } = useChannelReportRange();
+  return useQuery({
+    queryKey: individualKeys.storeDownloads(from, to),
+    queryFn: ({ signal }) => individualApi.storeDownloads(from, to, signal),
+    enabled,
+    retry: false,
+    staleTime: 30 * 60 * 1000,
   });
 }
 

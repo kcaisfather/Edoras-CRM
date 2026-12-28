@@ -17,6 +17,7 @@ import type { CrmLeadDto } from "@/lib/domain/crm/types";
 import { addDays, daysBetween, todayIso } from "@/lib/domain/institutions/rules";
 import type { InstitutionListItem } from "@/lib/domain/institutions/types";
 import { DAILY_METRICS, type DailyTotals, type IndividualSummary } from "@/lib/domain/individual/daily-report";
+import { DOWNLOAD_STORES } from "@/lib/domain/individual/store-downloads";
 import { canSeeTask, type Viewer } from "@/lib/domain/tasks/derive";
 import type { AssignmentType, CrmTaskDto, CrmTaskKind } from "@/lib/domain/tasks/types";
 import { FINANCIAL_REPORT_SECTIONS, REPORT_SECTIONS, type ReportLine, type ReportSection, type ReportSectionData } from "./types";
@@ -233,6 +234,15 @@ export function buildReportSections(
                 detail: `${opts.periodDays === 1 ? "önceki gün" : "önceki dönem"} ${s.previous[m]}`,
                 amount: null,
               })),
+              ...DOWNLOAD_STORES.map<ReportLine>((store) => {
+                const latest = s.downloads?.[store];
+                return {
+                  key: store,
+                  name: `${store === "ios" ? "App Store" : "Google Play"} indirme: ${latest ? latest.count : "henüz açıklanmadı"}`,
+                  detail: latest ? `${day(latest.day)} günü, okul öğrencileri ve veliler dahil` : null,
+                  amount: null,
+                };
+              }),
             ]
           : [{ key: "unavailable", name: "Sayılar alınamadı", detail: null, amount: null }];
         out.push({ section, title, count: s?.current.signups ?? 0, total: null, lines, more: 0 });

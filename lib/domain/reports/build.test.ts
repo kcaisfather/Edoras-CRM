@@ -225,3 +225,25 @@ describe("satır sınırı", () => {
     expect(r.more).toBe(3);
   });
 });
+
+describe("individualDaily", () => {
+  const totals = (signups: number) => ({ signups, active: 5, examAdders: 2, coachStarts: 1 });
+  const individual = { range: { from: "2026-09-25", to: "2026-09-25" }, current: totals(3), previous: totals(0) };
+  it("sayıları önceki günle yazar; yalnız yönetici alıcıya gider", () => {
+    const [s] = buildReportSections({ ...source, individual }, ["individualDaily"], ADMIN, { periodDays: 1, now: NOW });
+    expect(s.count).toBe(3);
+    expect(s.lines.map((l) => l.name)).toEqual([
+      "25.09.2026",
+      "Yeni kayıt: 3",
+      "Uygulamayı açan: 5",
+      "Deneme ekleyen: 2",
+      "AI Koç başlatan (ücretsiz deneme dahil): 1",
+    ]);
+    expect(s.lines[1].detail).toBe("önceki gün 0");
+    expect(buildReportSections({ ...source, individual }, ["individualDaily"], AGENT, { periodDays: 1, now: NOW })).toEqual([]);
+  });
+  it("okunamayınca sıfır değil 'alınamadı' yazar", () => {
+    const [s] = buildReportSections({ ...source, individual: null }, ["individualDaily"], ADMIN, { periodDays: 1, now: NOW });
+    expect(s.lines.map((l) => l.name)).toEqual(["Sayılar alınamadı"]);
+  });
+});

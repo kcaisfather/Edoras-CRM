@@ -35,7 +35,7 @@ export function renderReportText(sections: readonly ReportSectionData[], frequen
   if (sections.length === 0) out.push("", "Bu rapor için gösterilecek bölüm yok.");
   for (const s of sections) {
     out.push("", `• ${sectionHeadline(s)}`);
-    if (s.count === 0) out.push("   Kayıt yok.");
+    if (s.lines.length === 0) out.push("   Kayıt yok.");
     for (const l of s.lines) {
       const extras = lineExtras(l);
       out.push(`   - ${l.name}${extras ? ` (${extras})` : ""}`);
@@ -63,7 +63,7 @@ export function renderReportHtml(sections: readonly ReportSectionData[], frequen
         })
         .join("");
       const more = s.more > 0 ? `<li style="margin:2px 0;color:#6b7280;list-style:none">+${s.more} kayıt daha</li>` : "";
-      const empty = s.count === 0 ? `<p style="margin:4px 0;color:#6b7280">Kayıt yok.</p>` : "";
+      const empty = s.lines.length === 0 ? `<p style="margin:4px 0;color:#6b7280">Kayıt yok.</p>` : "";
       return (
         `<h3 style="margin:18px 0 4px;font-size:15px">${escapeHtml(s.title)}: <span style="font-weight:700">${s.count}</span>` +
         `${s.total != null ? ` <span style="color:#6b7280;font-weight:400">· ${escapeHtml(formatCurrency(s.total))}</span>` : ""}</h3>` +

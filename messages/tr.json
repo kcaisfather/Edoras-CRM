@@ -267,6 +267,8 @@
     "sidebarIndividual": "Bireysel",
     "individualCampaignCodes": "Kampanya Kodları",
     "individualCampaignCodesDescription": "Ortak ve kanal başına kayıt kodları ve kod başına kayıt sayısı",
+    "individualDailyReport": "Günlük rapor",
+    "individualDailyReportDescription": "Gün gün bireysel kayıt, kullanım ve AI Koç sayıları",
     "individualChannelReport": "Kanal Raporu",
     "individualChannelReportDescription": "Bireysel kayıtları kim getirdi ve \"Nereden duydun?\" dağılımı",
     "individualWebPayments": "Web Ödemeleri",

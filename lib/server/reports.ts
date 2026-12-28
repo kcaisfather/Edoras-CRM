@@ -21,6 +21,7 @@ import type { PanelRole } from "@/lib/domain/auth/types";
 import { recordAudit, recordSystemAudit } from "./audit";
 import { listOpenTasksForReport } from "./crm-tasks";
 import { fetchAll } from "./edoras";
+import { getIndividualSummary } from "./individual-daily";
 import { listInstitutions } from "./institutions";
 import { isMailConfigured, sendMail } from "./mail";
 import { listStaff, staffNameMap } from "./staff";
@@ -218,20 +219,31 @@ interface LeadReportRow {
   institution_id: string | null;
 }
 
+/** Bireysel sayılar okunamazsa raporun kalanı yine gider; bölüm "alınamadı" yazar. */
+async function individualSummaryOrNull(periodDays: number) {
+  try {
+    return await getIndividualSummary(periodDays);
+  } catch (err) {
+    console.error("[reports] bireysel özet okunamadı", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /**
  * Raporun ham verisi (alıcıdan bağımsız, tutarlar DOLU): süzme `buildReportSections`'ta alıcı rolüne göre yapılır, bu
  * nesne hiçbir zaman istemciye ya da e-postaya olduğu gibi gitmez.
  */
-async function loadSource(): Promise<ReportSourceData> {
+async function loadSource(requested: readonly ReportSection[], frequency: ReportFrequency): Promise<ReportSourceData> {
   const db = getSupabaseAdminClient();
   const paymentsFrom = addDays(todayIso(), -MAX_PERIOD_DAYS);
-  const [tasks, leadRows, institutions, payments] = await Promise.all([
+  const [tasks, leadRows, institutions, payments, individual] = await Promise.all([
     listOpenTasksForReport(),
     fetchAll<LeadReportRow>((a, b) => db.from("crm_leads").select(LEAD_REPORT_COLUMNS).order("id").range(a, b)),
     listInstitutions(),
     fetchAll<{ institution_id: string; amount: number | string; paid_on: string }>((a, b) =>
       db.from("crm_payments").select("institution_id, amount, paid_on").gte("paid_on", paymentsFrom).order("id").range(a, b)
     ),
+    requested.includes("individualDaily") ? individualSummaryOrNull(periodDaysFor(frequency)) : null,
   ]);
   return {
     tasks,
@@ -249,6 +261,7 @@ async function loadSource(): Promise<ReportSourceData> {
     })),
     institutions,
     payments: payments.map((p) => ({ institutionId: p.institution_id, amount: Number(p.amount), paidOn: p.paid_on })),
+    individual,
   };
 }
 
@@ -258,7 +271,7 @@ const viewerOf = (userId: string, role: PanelRole) => ({ id: userId, isAdmin: ro
 export async function previewReport(staff: StaffContext, sections: ReportSection[], frequency: ReportFrequency): Promise<ReportPreview> {
   const now = new Date();
   const viewer = viewerOf(staff.userId, staff.role);
-  const built = buildReportSections(await loadSource(), sections, viewer, { periodDays: periodDaysFor(frequency), now });
+  const built = buildReportSections(await loadSource(sections, frequency), sections, viewer, { periodDays: periodDaysFor(frequency), now });
   return { generatedAt: now.getTime(), period: periodLabel(frequency), sections: built, text: renderReportText(built, frequency, now, APP_URL || null) };
 }
 
@@ -290,7 +303,7 @@ async function sendToRecipients(row: SubRow, keyBase: string, now: Date): Promis
   const recipients = await resolveRecipients(row.recipient_ids);
   if (recipients.length === 0) return { status: "SKIPPED", sentTo: 0, failed: 0, error: "no-recipients" };
 
-  const source = await loadSource();
+  const source = await loadSource(row.sections, row.frequency);
   const periodDays = periodDaysFor(row.frequency);
   const subject = reportSubject(row.frequency, now);
   let sentTo = 0;

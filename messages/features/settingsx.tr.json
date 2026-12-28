@@ -136,7 +136,8 @@
       "expiring60": "60 gün içinde bitecek paketler",
       "openOffers": "Takipteki teklifler",
       "newSignups": "Yeni kayıtlar (CRM dışı)",
-      "salesTotal": "Satış toplamı (tahsilat)"
+      "salesTotal": "Satış toplamı (tahsilat)",
+      "individualDaily": "Bireysel özet"
     },
     "sectionHints": {
       "todayTasks": "Gecikmiş ve bugünkü açık görevler; alıcının göreceği görevler.",
@@ -144,7 +145,8 @@
       "expiring60": "Ücretli lisansı 60 gün içinde bitecek kurumlar.",
       "openOffers": "Teklif verildi / takipte adayları. Tutar yalnız yönetici alıcıda; satış temsilcisi yalnız adet ve ad alır.",
       "newSignups": "Dönem içinde Edoras'ta açılıp CRM kaydı olmayan kurumlar.",
-      "salesTotal": "Dönem içinde kaydedilen tahsilatların toplamı. Yalnız yönetici alıcıya gider."
+      "salesTotal": "Dönem içinde kaydedilen tahsilatların toplamı. Yalnız yönetici alıcıya gider.",
+      "individualDaily": "Dün biten dönemde bireysel kayıt, kullanım ve AI Koç sayıları, önceki dönemle birlikte. İsim yazmaz; yalnız yönetici alıcıya gider."
     },
     "active": "Rapor aktif (gönderim açık)",
     "inactive": "Kapalı",

@@ -148,6 +148,24 @@
     "unmerge": "Geri al",
     "unmerged": "Birleştirme geri alındı."
   },
+  "dailyReport": {
+    "title": "Günlük rapor",
+    "description": "Bireysel öğrencilerde gün gün kayıt, kullanım ve AI Koç sayıları. Kayıt olan bir güne basınca o gün kayıt olanlar açılır.",
+    "scopeNote": "Edoras'ın kendi hesapları, mağaza inceleme hesapları ve demo hesapları sayılmaz. AI Koç sütununda ücretsiz deneme haftası da vardır, hediyeler yoktur. Hesabını silen öğrenci geçmiş günlerden de düşer.",
+    "total": "Toplam",
+    "signupsEmpty": "Bu gün kayıt olan öğrenci yok.",
+    "unknownName": "Ad yok",
+    "graduate": "Mezun",
+    "grade": "{grade}. sınıf",
+    "heardFrom": "Nereden duydu: {source}",
+    "cols": {
+      "day": "Gün",
+      "signups": "Yeni kayıt",
+      "active": "Uygulamayı açan",
+      "examAdders": "Deneme ekleyen",
+      "coachStarts": "AI Koç başlatan"
+    }
+  },
   "channelReport": {
     "title": "Kanal Raporu",
     "description": "Bireysel kayıtları kim getirdi: kurum kodu, kampanya kodu, öğretmen daveti ve \"Nereden duydun?\" yanıtları.",

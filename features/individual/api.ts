@@ -10,6 +10,7 @@ import type {
 } from "@/lib/domain/individual/schemas";
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
+import type { DailyReport, DailySignup } from "@/lib/domain/individual/daily-report";
 import type { AiCostReport } from "@/lib/domain/individual/ai-cost";
 import type { SchoolAiCoachReport } from "@/lib/domain/individual/school-ai-coach";
 import type { SchoolMergeInput, SchoolReportList } from "@/lib/domain/individual/school-reports";
@@ -22,6 +23,8 @@ import type { RefundInput, RefundResult, WebPaymentFilter } from "@/lib/domain/i
  *   POST /api/individual/campaign-codes          → CampaignCode (409 CAMPAIGN_CODE_TAKEN)
  *   PATCH /api/individual/campaign-codes/{id}    → CampaignCode ({ disabled } = Kapat / Yeniden aç)
  *   GET  /api/individual/channel-report?from&to  → ChannelReport
+ *   GET  /api/individual/daily-report?from&to    → DailyReport (gün gün sayılar)
+ *   GET  /api/individual/daily-report/{day}      → DailySignup[] (o gün kayıt olanlar)
  *   GET  /api/individual/web-payments?month      → WebPaymentList (AI Koç web ödemeleri, en yeni üstte)
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
  *   POST /api/individual/web-payments/{orderId}/refund   → RefundResult (RefundInput; tam ya da kısmi iade işareti)
@@ -48,6 +51,10 @@ export const individualApi = {
     apiRequest<ChannelReport>(`/api/individual/channel-report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
       signal,
     }),
+  dailyReport: (from: string, to: string, signal?: AbortSignal) =>
+    apiRequest<DailyReport>(`/api/individual/daily-report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
+  dailySignups: (day: string, signal?: AbortSignal) =>
+    apiRequest<DailySignup[]>(`/api/individual/daily-report/${encodeURIComponent(day)}`, { signal }),
   webPayments: (month: string, signal?: AbortSignal) =>
     apiRequest<WebPaymentList>(`/api/individual/web-payments?month=${encodeURIComponent(month)}`, { signal }),
   storeSubscriptions: (q: StoreSubscriptionQuery, signal?: AbortSignal) => {

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { COACH_START_PLATFORMS, type CoachStartRow, type PersonEventRow } from "@/lib/domain/individual/daily-report";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getEdorasAdminClient } from "@/lib/supabase/server";
 import { HttpError, dbError } from "@/lib/api/server";
@@ -1887,4 +1888,96 @@ export async function getEdorasSchoolAiCoachModuleStates(
     rows.push(...((data ?? []) as SchoolAiCoachModuleRow[]));
   }
   return { defaultEnabled: (catalog as { default_enabled: boolean | null } | null)?.default_enabled === true, rows };
+}
+
+// --- Bireysel (B2C): Günlük rapor (`person_events` 432/511 + `individual_subscriptions`) — SALT OKUMA ---
+//
+// Kurallar lib/domain/individual/daily-report.ts. E-posta yalnız deneme hesabını ayırmak için okunur, yanıta girmez.
+
+/** Olaylar, İstanbul günü ∈ [from, to] (uçlar dahil). */
+export async function listEdorasPersonEventsBetween(from: string, to: string): Promise<PersonEventRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<PersonEventRow>((a, b) =>
+    db.from("person_events").select("user_id, event, method, day").gte("day", from).lte("day", to).order("day").order("id").range(a, b)
+  );
+}
+
+export async function listEdorasSignupEventsOn(day: string): Promise<{ user_id: string; method: string | null; occurred_at: string }[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<{ user_id: string; method: string | null; occurred_at: string }>((a, b) =>
+    db
+      .from("person_events")
+      .select("user_id, method, occurred_at")
+      .eq("event", "signup")
+      .eq("day", day)
+      .order("occurred_at", { ascending: false })
+      .order("id")
+      .range(a, b)
+  );
+}
+
+/** Açılan AI Koç satırları, `created_at` ∈ [start, end). */
+export async function listEdorasCoachStartsBetween(start: string, end: string): Promise<CoachStartRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<CoachStartRow>((a, b) =>
+    db
+      .from("individual_subscriptions")
+      .select("user_id, platform, environment, created_at")
+      .in("platform", [...COACH_START_PLATFORMS])
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("created_at")
+      .order("id")
+      .range(a, b)
+  );
+}
+
+/** Mağazanın deneme ortamında alım yapmış hesaplar (yalnız deneme hesapları yapabilir). */
+export async function listEdorasSandboxUserIds(): Promise<string[]> {
+  const db = getEdorasAdminClient();
+  const rows = await fetchAll<{ user_id: string | null }>((a, b) =>
+    db.from("individual_subscriptions").select("user_id").eq("environment", "sandbox").order("id").range(a, b)
+  );
+  return rows.flatMap((r) => (r.user_id ? [r.user_id] : []));
+}
+
+export async function getEdorasProfileEmails(userIds: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < userIds.length; i += 200) {
+    const { data, error } = await db.from("profiles").select("id, email").in("id", userIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+    for (const r of (data ?? []) as { id: string; email: string | null }[]) out.set(r.id, r.email);
+  }
+  return out;
+}
+
+export type DailySignupStudentRow = {
+  full_name: string | null;
+  city: string | null;
+  grade_level: number | null;
+  academic_field: string | null;
+  heard_from: string | null;
+};
+
+/** Hesap kimliği → öğrenci bilgisi + "Nereden duydun?" yanıtı. 200'erli parçalar. */
+export async function getEdorasDailySignupStudents(userIds: string[]): Promise<Map<string, DailySignupStudentRow>> {
+  const out = new Map<string, DailySignupStudentRow>();
+  const db = getEdorasAdminClient();
+  for (let i = 0; i < userIds.length; i += 200) {
+    const { data, error } = await db
+      .from("students")
+      .select("id, user_id, full_name, city, grade_level, academic_field")
+      .in("user_id", userIds.slice(i, i + 200));
+    if (error) throw dbError(error);
+    const rows = (data ?? []) as (Omit<DailySignupStudentRow, "heard_from"> & { id: string; user_id: string })[];
+    const heard = new Map<string, string>();
+    if (rows.length > 0) {
+      const res = await db.from("student_signup_sources").select("student_id, heard_from").in("student_id", rows.map((r) => r.id));
+      if (res.error) throw dbError(res.error);
+      for (const h of (res.data ?? []) as { student_id: string; heard_from: string }[]) heard.set(h.student_id, h.heard_from);
+    }
+    for (const { id, user_id, ...rest } of rows) out.set(user_id, { ...rest, heard_from: heard.get(id) ?? out.get(user_id)?.heard_from ?? null });
+  }
+  return out;
 }

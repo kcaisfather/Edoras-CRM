@@ -13,6 +13,8 @@ export const individualKeys = {
   all: ["individual"] as const,
   campaignCodes: () => [...individualKeys.all, "campaign-codes"] as const,
   channelReport: (from: string, to: string) => [...individualKeys.all, "channel-report", from, to] as const,
+  dailyReport: (from: string, to: string) => [...individualKeys.all, "daily-report", from, to] as const,
+  dailySignups: (day: string) => [...individualKeys.all, "daily-signups", day] as const,
   webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
   storeSubscriptions: (q: StoreSubscriptionQuery) =>
     [...individualKeys.all, "store-subscriptions", q.group, q.platform, q.includeSandbox, q.page] as const,
@@ -64,6 +66,29 @@ export function useChannelReport() {
     queryFn: ({ signal }) => individualApi.channelReport(from, to, signal),
     enabled,
     placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Günlük rapor; dönem seçici kanal raporuyla aynı (varsayılan son 30 gün). */
+export function useDailyReport() {
+  const enabled = useAdminEnabled();
+  const { from, to } = useChannelReportRange();
+  return useQuery({
+    queryKey: individualKeys.dailyReport(from, to),
+    queryFn: ({ signal }) => individualApi.dailyReport(from, to, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useDailySignups(day: string) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.dailySignups(day),
+    queryFn: ({ signal }) => individualApi.dailySignups(day, signal),
+    enabled,
     staleTime: 60 * 1000,
   });
 }

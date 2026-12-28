@@ -33,7 +33,8 @@ export const NEW_REPORT_DRAFT: ReportDraft = {
   time: DEFAULT_REPORT_TIME,
   weekday: 1,
   dayOfMonth: 1,
-  sections: [...REPORT_SECTIONS],
+  // "Bireysel özet" isteğe bağlıdır: yeni raporda seçili gelmez.
+  sections: REPORT_SECTIONS.filter((s) => s !== "individualDaily"),
   active: true,
 };
 

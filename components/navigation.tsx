@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import {
   Building2,
+  CalendarDays,
   ChartNoAxesColumnIncreasing,
   ChartPie,
   ClipboardCheck,
@@ -56,6 +57,7 @@ export type NavTranslationKey =
   | "questionPool"
   | "flashcardPool"
   | "individualCampaignCodes"
+  | "individualDailyReport"
   | "individualChannelReport"
   | "individualWebPayments"
   | "individualUsers"
@@ -149,6 +151,8 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "individual",
     labelKey: "sidebarIndividual",
     items: [
+      // Günlük rapor: gün gün kayıt / kullanım / AI Koç + o gün kayıt olanların adı → yalnız ADMIN.
+      { href: "/individual/daily-report", icon: CalendarDays, translationKey: "individualDailyReport", adminOnly: true },
       { href: "/individual/campaign-codes", icon: Ticket, translationKey: "individualCampaignCodes", adminOnly: true },
       { href: "/individual/channel-report", icon: Megaphone, translationKey: "individualChannelReport", adminOnly: true },
       // AI Koç web ödemeleri (Edoras 420): ödeyenin kişisel verisi + tutar + iade işareti → yalnız ADMIN.

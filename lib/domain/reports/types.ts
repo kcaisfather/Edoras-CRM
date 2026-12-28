@@ -11,7 +11,7 @@ export const REPORT_FREQUENCIES = ["DAILY", "WEEKLY", "MONTHLY"] as const;
 export type ReportFrequency = (typeof REPORT_FREQUENCIES)[number];
 
 /** Rapor bölümleri — sıra e-postadaki sıradır. */
-export const REPORT_SECTIONS = ["todayTasks", "endingDemos", "expiring60", "openOffers", "newSignups", "salesTotal"] as const;
+export const REPORT_SECTIONS = ["todayTasks", "endingDemos", "expiring60", "openOffers", "newSignups", "salesTotal", "individualDaily"] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
 /**

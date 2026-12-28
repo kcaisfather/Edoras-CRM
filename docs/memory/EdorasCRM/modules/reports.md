@@ -4,7 +4,7 @@ Uçlar: `/api/reports/subscriptions/**`, `/api/reports/preview`, dağıtıcı `/
 Sunucu `lib/server/reports.ts`, saf kod `lib/domain/reports/{build,schedule}.ts`. DB `crm_report_subscriptions`, `crm_report_runs`.
 
 - Alıcılar yalnız **aktif CRM personeli** (serbest e-posta yok); adres gönderim anında Auth'tan.
-- 6 bölüm: bugünün görevleri, biten / bitecek demolar, 60 gün içinde bitecek paketler, takipteki teklifler, yeni kayıtlar,
+- 6 bölüm (+ isteğe bağlı "Bireysel özet", aşağıda): bugünün görevleri, biten / bitecek demolar, 60 gün içinde bitecek paketler, takipteki teklifler, yeni kayıtlar,
   satış toplamı (tahsilat). Dönem: günlük 1 / haftalık 7 / aylık 30 gün.
 - Rol süzmesi alıcı başına (her alıcıya ayrı e-posta): CRM_AGENT'a tutar gitmez, görevlerde yalnız kendisininkiler + havuz.
 - Zamanlama Europe/Istanbul duvar saati (`Intl`), haftalık ISO gün 1–7, aylık 1–28.
@@ -13,3 +13,8 @@ Sunucu `lib/server/reports.ts`, saf kod `lib/domain/reports/{build,schedule}.ts`
 - **Vercel Cron** `vercel.json`: `0 5 * * *` (08:00 İstanbul). Hobby'de günde bir kez → abonelik saatinden sonraki ilk
   tetiklemede gider. Saatinde gönderim: Pro + `*/15 * * * *`, ya da harici zamanlayıcı / Supabase pg_cron + pg_net.
 - E-posta için `RESEND_API_KEY` + `EMAIL_FROM` şart (yoksa "Şimdi gönder" ve dağıtıcı 503 `MAIL_NOT_CONFIGURED`).
+
+## "Bireysel özet" bölümü (`individualDaily`, 28.12)
+
+Bireysel öğrenci sayıları: dün biten dönem + önceki eşit dönem (bugün yarım gün olduğu için girmez). Yalnız ADMIN alıcı, isim yazmaz. Veri yalnız bölüm istenmişse okunur; okunamazsa rapor yine gider, bölüm "Sayılar alınamadı" yazar.
+⚠️ Kaydetmek için `20261228170000_crm_reports_individual_section` canlıda olmalı (`sections` kısıtı yedinci değeri kabul eder); uygulanmadan bu bölümle abonelik kaydı reddedilir, diğer her şey çalışır.

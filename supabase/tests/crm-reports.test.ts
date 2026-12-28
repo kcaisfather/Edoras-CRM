@@ -28,7 +28,7 @@ afterAll(async () => {
 const INSERT_SUB =
   "insert into crm_report_subscriptions (name, recipient_ids, frequency, time, weekday, day_of_month, sections, timezone, next_run_at) values ($1, $2::uuid[], $3, $4, $5, $6, $7::text[], $8, now()) returning id";
 
-const ALL = ["todayTasks", "endingDemos", "expiring60", "openOffers", "newSignups", "salesTotal"];
+const ALL = ["todayTasks", "endingDemos", "expiring60", "openOffers", "newSignups", "salesTotal", "individualDaily"];
 
 function args(over: Partial<{ name: string; recipients: string[]; frequency: string; time: string; weekday: number | null; day: number | null; sections: string[]; tz: string }> = {}) {
   const o = { name: "Sabah raporu", recipients: [admin], frequency: "DAILY", time: "08:30", weekday: null, day: null, sections: ALL, tz: "Europe/Istanbul", ...over };
@@ -67,10 +67,11 @@ describe("crm_report_subscriptions", () => {
     expect(await h().failure(INSERT_SUB, args({ frequency: "HOURLY" }))).toBe("crm_report_subscriptions_frequency_check");
   });
 
-  it("bölümler bilinen altı değerden ve en az bir tane olmalı", async () => {
+  it("bölümler bilinen yedi değerden ve en az bir tane olmalı", async () => {
     expect(await h().failure(INSERT_SUB, args({ sections: [] }))).toBe("crm_report_subscriptions_sections_check");
     expect(await h().failure(INSERT_SUB, args({ sections: ["todayTasks", "bogus"] }))).toBe("crm_report_subscriptions_sections_check");
     await h().one(INSERT_SUB, args({ sections: ["salesTotal"] }));
+    await h().one(INSERT_SUB, args({ sections: ["individualDaily"] }));
   });
 
   it("zaman dilimi yalnız Europe/Istanbul; ad 1–100 karakter", async () => {

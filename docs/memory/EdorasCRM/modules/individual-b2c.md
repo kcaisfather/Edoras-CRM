@@ -24,6 +24,18 @@ deposu `docs/memory/YKS/modules/individual-b2c.md`, kural `lib/signup-code.ts`, 
 - Aynı kod (kapalı dahil) → unique `campaign_codes_code_key` → 409 `CAMPAIGN_CODE_TAKEN` (`lib/api/db-errors.ts`).
 - İşlem kaydı: `CAMPAIGN_CODE_CREATED / DISABLED / ENABLED`, kayıt türü `campaign_code`, etiket = kod; sahibin adı yazılmaz.
 
+## Günlük rapor (`/individual/daily-report`, 28.12)
+
+Gün gün dört sayı: yeni kayıt, uygulamayı açan, deneme ekleyen, AI Koç başlatan. Kayıt olan güne basınca o gün kayıt olanlar (ad, sınıf, alan, il, saat, "Nereden duydun?"; telefon / e-posta yok). Yalnız ADMIN.
+
+- Saf hesap `lib/domain/individual/daily-report.ts` (testli), birleştirme `lib/server/individual-daily.ts`, uçlar `GET /api/individual/daily-report?from&to` ve `/daily-report/{day}`.
+- Kaynak Edoras `person_events` (gün = İstanbul günü) + `individual_subscriptions`; salt okuma, şema değişmedi.
+- Kişi sayıları gün ve aralık içinde tekil: "Toplam" satırı günlerin toplamı DEĞİLDİR. İşlem yapan kişi `active_day` satırı olmasa da aktif sayılır.
+- Sayılmayan: `edorasapp.ai` / `edorasdemo.com` e-postalı hesaplar ve mağazanın deneme ortamında alım yapmış hesaplar. "AI Koç başlatan" ücretsiz deneme haftasını içerir, hediyeyi içermez; bu yüzden gelir göstergesi değildir.
+- Hesabını silen geçmiş günlerden de düşer.
+- Sabah e-postası: zamanlanmış raporun `individualDaily` bölümü (bkz. [[reports]]); dün ve önceki gün, yalnız sayı, isim yok.
+- Açık: indirme sayıları (App Store / Google Play yalnız sayı verir) bağlanmadı.
+
 ## Kanal raporu (`/individual/channel-report`)
 
 - Dönem seçici (varsayılan son 30 gün, en çok 400 gün; İstanbul günü, uçlar dahil). Salt okuma.

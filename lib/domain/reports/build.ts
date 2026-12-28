@@ -7,6 +7,7 @@
  *   openOffers   "Teklif verildi" / "Takipte" adayları (tutar yalnız ADMIN)
  *   newSignups   dönem içinde Edoras'ta açılıp CRM kaydı olmayan kurumlar
  *   salesTotal   dönem içindeki tahsilatlar (crm_payments) — yalnız ADMIN
+ *   individualDaily  bireysel öğrenci sayıları: dün biten dönem ve önceki dönem — yalnız ADMIN, isim yok
  *
  * Finansal süzme BURADA yapılır: görüntüleyici ADMIN değilse `salesTotal` hiç üretilmez, `openOffers` tutarsız
  * üretilir. Çağıran ayrıca süzmek zorunda değildir; bu yüzden tutar e-postaya ya da önizlemeye sızamaz.
@@ -15,6 +16,7 @@ import { getLeadTitle } from "@/lib/domain/crm/utils";
 import type { CrmLeadDto } from "@/lib/domain/crm/types";
 import { addDays, daysBetween, todayIso } from "@/lib/domain/institutions/rules";
 import type { InstitutionListItem } from "@/lib/domain/institutions/types";
+import { DAILY_METRICS, type DailyTotals, type IndividualSummary } from "@/lib/domain/individual/daily-report";
 import { canSeeTask, type Viewer } from "@/lib/domain/tasks/derive";
 import type { AssignmentType, CrmTaskDto, CrmTaskKind } from "@/lib/domain/tasks/types";
 import { FINANCIAL_REPORT_SECTIONS, REPORT_SECTIONS, type ReportLine, type ReportSection, type ReportSectionData } from "./types";
@@ -37,6 +39,7 @@ export const REPORT_SECTION_TITLES: Record<ReportSection, string> = {
   openOffers: "Takipteki teklifler",
   newSignups: "Yeni kayıtlar (CRM dışı)",
   salesTotal: "Satış toplamı (tahsilat)",
+  individualDaily: "Bireysel: yeni kayıt",
 };
 
 export const TASK_KIND_LABELS: Record<CrmTaskKind, string> = {
@@ -87,6 +90,8 @@ export interface ReportSourceData {
   >[];
   institutions: readonly InstitutionListItem[];
   payments: readonly ReportPayment[];
+  /** Yalnız `individualDaily` istenmişse doldurulur; okunamadıysa null ("alınamadı" yazar, rapor yine gider). */
+  individual?: IndividualSummary | null;
 }
 
 export interface ReportViewer extends Viewer {
@@ -95,9 +100,19 @@ export interface ReportViewer extends Viewer {
 
 const isAdmin = (v: Viewer) => v.isAdmin;
 
+/** Yalnız ADMIN alıcıya giden bölümler. */
+const ADMIN_ONLY_SECTIONS: readonly ReportSection[] = ["salesTotal", "individualDaily"];
+
+const INDIVIDUAL_METRIC_LABELS: Record<keyof DailyTotals, string> = {
+  signups: "Yeni kayıt",
+  active: "Uygulamayı açan",
+  examAdders: "Deneme ekleyen",
+  coachStarts: "AI Koç başlatan (ücretsiz deneme dahil)",
+};
+
 /** Görüntüleyicinin göremeyeceği (finansal) bölümleri düşürür; sıra REPORT_SECTIONS sırasıdır. */
 export function sectionsFor(requested: readonly ReportSection[], viewer: Viewer): ReportSection[] {
-  return REPORT_SECTIONS.filter((s) => requested.includes(s) && (isAdmin(viewer) || s !== "salesTotal"));
+  return REPORT_SECTIONS.filter((s) => requested.includes(s) && (isAdmin(viewer) || !ADMIN_ONLY_SECTIONS.includes(s)));
 }
 
 function cap(lines: ReportLine[], count: number): { lines: ReportLine[]; more: number } {
@@ -199,6 +214,28 @@ export function buildReportSections(
           amount: p.amount,
         }));
         out.push({ section, title, count: lines.length, total: rows.reduce((s, p) => s + p.amount, 0), ...cap(lines, lines.length) });
+        break;
+      }
+      case "individualDaily": {
+        const s = source.individual;
+        const day = (iso: string) => iso.split("-").reverse().join(".");
+        const lines: ReportLine[] = s
+          ? [
+              {
+                key: "range",
+                name: s.range.from === s.range.to ? day(s.range.to) : `${day(s.range.from)} – ${day(s.range.to)}`,
+                detail: null,
+                amount: null,
+              },
+              ...DAILY_METRICS.map<ReportLine>((m) => ({
+                key: m,
+                name: `${INDIVIDUAL_METRIC_LABELS[m]}: ${s.current[m]}`,
+                detail: `${opts.periodDays === 1 ? "önceki gün" : "önceki dönem"} ${s.previous[m]}`,
+                amount: null,
+              })),
+            ]
+          : [{ key: "unavailable", name: "Sayılar alınamadı", detail: null, amount: null }];
+        out.push({ section, title, count: s?.current.signups ?? 0, total: null, lines, more: 0 });
         break;
       }
     }

@@ -164,7 +164,7 @@ export interface HeardFromItem {
   count: number;
 }
 
-/** Sekiz seçeneğin hepsi (0 dahil), çoktan aza; eşitlikte kayıt ekranındaki sıra. Listede olmayan değer sayılmaz. */
+/** Bütün seçenekler (0 dahil), çoktan aza; eşitlikte kayıt ekranındaki sıra. Listede olmayan değer sayılmaz. */
 export function buildHeardFromBreakdown(rows: { heard_from: string }[]): HeardFromItem[] {
   const counts = new Map<HeardFrom, number>(HEARD_FROM_VALUES.map((v) => [v, 0]));
   for (const row of rows) if (isHeardFrom(row.heard_from)) counts.set(row.heard_from, (counts.get(row.heard_from) ?? 0) + 1);

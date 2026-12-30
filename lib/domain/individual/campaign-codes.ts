@@ -84,11 +84,13 @@ export function isCampaignOwnerType(value: unknown): value is CampaignOwnerType 
   return typeof value === "string" && (CAMPAIGN_OWNER_TYPES as readonly string[]).includes(value);
 }
 
-/** 418 `student_signup_sources.heard_from` — sıra kayıt ekranındaki sıra (panel HEARD_FROM_OPTIONS). */
+/** 418 + 527 `student_signup_sources.heard_from` — sıra kayıt ekranındaki sıra (panel HEARD_FROM_OPTIONS). */
 export const HEARD_FROM_VALUES = [
   "instagram",
   "tiktok",
   "youtube",
+  "search",
+  "store",
   "friend_family",
   "school",
   "teacher",

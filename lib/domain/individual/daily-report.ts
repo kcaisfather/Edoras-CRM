@@ -53,7 +53,8 @@ export function isTestAccount(email: string | null | undefined): boolean {
 const ISTANBUL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" });
 export const istanbulDay = (at: string): string => ISTANBUL_DAY.format(new Date(at));
 
-const EXAM_EVENTS = new Set(["self_exam_added", "exam_submitted"]);
+/** Deneme girme olayları: kendi denemesi ya da Türkiye geneli deneme. */
+export const EXAM_EVENTS: ReadonlySet<string> = new Set(["self_exam_added", "exam_submitted"]);
 
 function totalsOf(events: readonly PersonEventRow[], coachStarts: number): DailyTotals {
   const active = new Set<string>();
@@ -68,7 +69,8 @@ function totalsOf(events: readonly PersonEventRow[], coachStarts: number): Daily
   return { signups: signups.size, active: active.size, examAdders: adders.size, coachStarts };
 }
 
-const countedStart = (row: CoachStartRow, excluded: ReadonlySet<string>): boolean =>
+/** Satış sayılan AI Koç satırı: hediye, deneme ortamı ve deneme hesabı değil. */
+export const countedStart = (row: CoachStartRow, excluded: ReadonlySet<string>): boolean =>
   (COACH_START_PLATFORMS as readonly string[]).includes(row.platform) &&
   row.environment !== "sandbox" &&
   !(row.user_id !== null && excluded.has(row.user_id));

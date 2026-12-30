@@ -7,6 +7,12 @@ import type {
   IndividualGiftRevokeInput,
   IndividualUserDeleteInput,
 } from "@/lib/domain/individual/schemas";
+import type {
+  GrowthArmInput,
+  GrowthDaysInput,
+  GrowthDecisionCloseInput,
+  GrowthDecisionInput,
+} from "@/lib/domain/individual/growth-schemas";
 import type { SchoolMergeInput } from "@/lib/domain/individual/school-reports";
 import type { RefundInput } from "@/lib/domain/individual/web-payments";
 import { individualApi } from "./api";
@@ -79,6 +85,33 @@ export function useRevokeGift() {
   return useMutation({
     mutationFn: ({ userId, subscriptionId, ...input }: { userId: string; subscriptionId: string } & IndividualGiftRevokeInput) =>
       individualApi.revokeGift(userId, subscriptionId, input),
+    onSuccess: invalidate,
+  });
+}
+
+/** Büyüme: reklam ekle (`id` null) / düzenle. Etiket değişince kayıtların kaynağı da değişir: huni birlikte yenilenir. */
+export function useSaveGrowthArm() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string | null; input: GrowthArmInput }) => individualApi.saveGrowthArm(id, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveGrowthDays() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({ mutationFn: (input: GrowthDaysInput) => individualApi.saveGrowthDays(input), onSuccess: invalidate });
+}
+
+export function useCreateGrowthDecision() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({ mutationFn: (input: GrowthDecisionInput) => individualApi.createGrowthDecision(input), onSuccess: invalidate });
+}
+
+export function useCloseGrowthDecision() {
+  const invalidate = useInvalidateIndividual();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: GrowthDecisionCloseInput }) => individualApi.closeGrowthDecision(id, input),
     onSuccess: invalidate,
   });
 }

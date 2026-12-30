@@ -74,6 +74,8 @@ import type {
 } from "@/lib/domain/individual/user-lookup";
 import { emailLookupFilter } from "@/lib/domain/individual/user-lookup";
 import type { UserGiftEventRow } from "@/lib/domain/individual/gifts";
+import { isHeardFrom } from "@/lib/domain/individual/campaign-codes";
+import type { CoachSubscriptionRow, SignupOrigin } from "@/lib/domain/individual/growth";
 import {
   SCHOOL_AI_COACH_MODULE_KEY,
   schoolAiCoachBlock,
@@ -1965,6 +1967,64 @@ export async function listEdorasCoachStartsBetween(start: string, end: string): 
       .order("id")
       .range(a, b)
   );
+}
+
+/** Büyüme hunisi: AI Koç satırları ödeme kuralına yeten sütunlarla, `created_at` ∈ [start, end). */
+export async function listEdorasCoachSubscriptionsBetween(start: string, end: string): Promise<CoachSubscriptionRow[]> {
+  const db = getEdorasAdminClient();
+  return fetchAll<CoachSubscriptionRow>((a, b) =>
+    db
+      .from("individual_subscriptions")
+      .select("user_id, platform, environment, created_at, product_id, status, current_period_end")
+      .in("platform", [...COACH_START_PLATFORMS])
+      .gte("created_at", start)
+      .lt("created_at", end)
+      .order("created_at")
+      .order("id")
+      .range(a, b)
+  );
+}
+
+/**
+ * Hesap kimliği → kaynağı (418 "Nereden duydun?" + 527 Play yükleme kaynağı). Ad, telefon ve e-posta seçilmez. 527
+ * uygulanmadıysa tablo yoktur: kaynak "Nereden duydun?"dan ibaret kalır, `installSourcesReady` false döner.
+ */
+export async function getEdorasSignupOrigins(
+  userIds: string[]
+): Promise<{ origins: Map<string, SignupOrigin>; installSourcesReady: boolean }> {
+  const origins = new Map<string, SignupOrigin>();
+  const db = getEdorasAdminClient();
+  let installSourcesReady = true;
+  for (let i = 0; i < userIds.length; i += 200) {
+    const students = await db.from("students").select("id, user_id").in("user_id", userIds.slice(i, i + 200));
+    if (students.error) throw dbError(students.error);
+    const owners = new Map(((students.data ?? []) as { id: string; user_id: string }[]).map((s) => [s.id, s.user_id]));
+    if (owners.size === 0) continue;
+    const ids = [...owners.keys()];
+    const [heard, installs] = await Promise.all([
+      db.from("student_signup_sources").select("student_id, heard_from").in("student_id", ids),
+      installSourcesReady ? db.from("student_install_sources").select("student_id, source, tag").in("student_id", ids) : null,
+    ]);
+    const originOf = (studentId: string): SignupOrigin => {
+      const userId = owners.get(studentId) as string;
+      const origin = origins.get(userId) ?? { installSource: null, tag: null, heardFrom: null };
+      origins.set(userId, origin);
+      return origin;
+    };
+    if (heard.error) throw dbError(heard.error);
+    for (const h of (heard.data ?? []) as { student_id: string; heard_from: string }[]) {
+      if (isHeardFrom(h.heard_from)) originOf(h.student_id).heardFrom = h.heard_from;
+    }
+    if (installs?.error) {
+      const error = dbError(installs.error);
+      if (!isMissingTable(error)) throw error;
+      installSourcesReady = false;
+    }
+    for (const s of (installs?.data ?? []) as { student_id: string; source: string; tag: string | null }[]) {
+      Object.assign(originOf(s.student_id), { installSource: s.source, tag: s.tag });
+    }
+  }
+  return { origins, installSourcesReady };
 }
 
 /** Mağazanın deneme ortamında alım yapmış hesaplar (yalnız deneme hesapları yapabilir). */

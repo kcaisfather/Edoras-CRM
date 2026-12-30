@@ -24,7 +24,8 @@ import { requestPanelStoreDownloads } from "./individual-panel";
 
 /** Bireysel günlük rapor (28.12): sayılar + o gün kayıt olanlar. Kurallar lib/domain/individual/daily-report.ts. */
 
-async function excludedUsers(userIds: string[]): Promise<Set<string>> {
+/** Sayılmayacak hesaplar: şirket / demo e-postası ve mağazanın deneme ortamında alım yapanlar. */
+export async function excludedUsers(userIds: string[]): Promise<Set<string>> {
   const ids = [...new Set(userIds)];
   const [emails, sandbox] = await Promise.all([getEdorasProfileEmails(ids), listEdorasSandboxUserIds()]);
   const out = new Set(sandbox);

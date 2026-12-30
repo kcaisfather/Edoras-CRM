@@ -28,6 +28,13 @@ export function formatTimestampDayTime(at: string): string {
   return Number.isFinite(ms) ? DAY_TIME_FORMAT.format(ms) : "—";
 }
 
+const WHOLE_LIRA_FORMAT = new Intl.NumberFormat("tr-TR", {
+  style: "currency",
+  currency: "TRY",
+  currencyDisplay: "narrowSymbol",
+  maximumFractionDigits: 0,
+});
+
 const LIRA_FORMAT = new Intl.NumberFormat("tr-TR", {
   style: "currency",
   currency: "TRY",
@@ -35,6 +42,16 @@ const LIRA_FORMAT = new Intl.NumberFormat("tr-TR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+
+/** Bütçe ve tahmini maliyet: kuruşsuz, tam lira (₺80). */
+export function formatWholeLira(kurus: number): string {
+  return WHOLE_LIRA_FORMAT.format(Math.round(kurus / 100));
+}
+
+const PERCENT_FORMAT = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 0 });
+
+/** 0–1 → "%40". */
+export const formatPercent = (ratio: number): string => PERCENT_FORMAT.format(ratio);
 
 /** Kuruş → "₺350,00". */
 export function formatKurus(kurus: number | null | undefined): string {

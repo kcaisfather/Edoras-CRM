@@ -114,11 +114,15 @@ describe("etiketler", () => {
 
   it("değerler ve etiketler panel 418 / lib/signup-code.ts ile aynı", () => {
     expect([...CAMPAIGN_OWNER_TYPES]).toEqual(["creator", "publisher", "ad", "school", "other"]);
-    expect([...HEARD_FROM_VALUES]).toEqual(["instagram", "tiktok", "youtube", "friend_family", "school", "teacher", "national_exam", "other"]);
+    expect([...HEARD_FROM_VALUES]).toEqual([
+      "instagram", "tiktok", "youtube", "search", "store", "friend_family", "school", "teacher", "national_exam", "other",
+    ]);
     expect(individual.heardFrom).toEqual({
       instagram: "Instagram",
       tiktok: "TikTok",
       youtube: "YouTube",
+      search: "Google / internette aradım",
+      store: "Uygulama mağazasında gördüm",
       friend_family: "Arkadaş / aile",
       school: "Okul / dershane",
       teacher: "Öğretmen",

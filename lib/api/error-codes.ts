@@ -94,6 +94,8 @@ export const API_ERROR_CODES = [
   "TOO_FEW_CARDS",
   // Bireysel (B2C) kampanya kodu: aynı kod Edoras `campaign_codes`'ta var (kapalı kodlar dahil; migration 418 unique).
   "CAMPAIGN_CODE_TAKEN",
+  // Bireysel → Büyüme: aynı etiketle başka reklam var (crm_growth_arms.tag tekil).
+  "GROWTH_TAG_TAKEN",
   // Bireysel → Kullanıcı ara (G9): panelin bireysel sunucusuna yapılan çağrı (lib/domain/individual/panel-actions.ts).
   // Panelin Türkçe metni `fields.message` ile gelir. Sunucu kurulmamışsa CONFIG_MISSING.
   "INDIVIDUAL_SERVER_UNREACHABLE",

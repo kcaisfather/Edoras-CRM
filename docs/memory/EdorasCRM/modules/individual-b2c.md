@@ -36,12 +36,27 @@ Gün gün dört sayı: yeni kayıt, uygulamayı açan, deneme ekleyen, AI Koç b
 - Sabah e-postası: zamanlanmış raporun `individualDaily` bölümü (bkz. [[reports]]); dün ve önceki gün, yalnız sayı, isim yok.
 - İndirme sayıları: `GET /api/individual/store-downloads` → panelin bireysel sunucusu (`/api/public/crm-individual/store-downloads`, YKS `lib/store-downloads.ts`; mağaza anahtarları yalnız orada). Ayrı istek: mağaza kapalıyken rapor çalışır. "—" = mağaza o günü açıklamadı (App Store ertesi gün, Google Play 3–7 gün). Okul öğrencileri ve veliler dahil. Uzun aralıkta son 62 gün. E-postada her mağazanın son açıkladığı gün tarihiyle yazılır.
 
+## Büyüme (`/individual/growth`, 30.12)
+
+Öğrenci nereden geliyor, nereye kadar ilerliyor, hangi reklam daha ucuza getiriyor, neye karar verdik. Yalnız ADMIN, yalnız toplu sayı (ad / telefon / e-posta yok). **Yalnız önerir**: reklam hesabına bağlı değildir, bütçeyi insan değiştirir.
+
+> ⚠️ **30.12: kodlandı, yayında değil.** CRM migration'ı `20261230120000_crm_growth` uygulanmadan öneri / reklam / karar bölümleri "henüz kurulmadı" der, huni çalışır. Kesin reklam bağı YKS 527'yi (`student_install_sources`) bekler; tablo yokken boş sayılır ve ekranda yazar.
+
+- Saf hesap `lib/domain/individual/growth.ts` (huni, kaynak, öneri cümlesi), `growth-model.ts` (bütçe önerisi), `growth-paste.ts` (reklam dökümü), `growth-schemas.ts`; birleştirme `lib/server/individual-growth.ts`; uçlar `/api/individual/growth/**`. Ekran `features/individual/components/Growth*.tsx`.
+- **Huni** (kayıt gününe göre): ilk 7 günde deneme (kayıt günü dahil) → 7.–13. günlerde geri geldi → AI Koç başlattı → ödedi. Süresi dolmayan kişi "yapmadı" değil "erken"dir; oran yalnız süresi dolanlardan, **payda 30'un altındaysa yüzde yazılmaz**.
+- **"Ödedi" yaklaşıktır** (`isPaidSubscription`): aylıkta dönem sonu başlangıçtan 10 günden uzak, 3 aylık alındığı an, iade ödeme değil. Tabanı AI Koç başlatanlardır.
+- **Kaynak sırası** (`sourceResolver`): bağlantıdaki reklam etiketi (kesin, yalnız Android) → olası reklam (öğrenci o kanalı söyledi ve kayıt günü ya da önceki 3 günde o kanalda harcaması olan TEK öğrenci reklamı var) → yanıt → mağaza → site → bilinmiyor.
+- **Reklam silinmez**, kapatılır; etiket tekildir (409 `GROWTH_TAG_TAKEN`). Günler (reklam, gün) başına tek satır, yeniden kaydetmek üzerine yazar. Yapıştırmada hatalı satır varken hiçbiri kaydedilmez.
+- **Sınır günde 250 TL, bütün reklamlar** (`GROWTH_TOTAL_CAP_KURUS`): etkin kurum reklamlarının bütçesi düşülür, kalanı öğrenci reklamlarına bölünür. Model son 120 güne bakar; 30 kayıttan önce bütçe artırmaz / azaltmaz.
+- Öneriden yazılan karar o anki öneriyi ve sayıları `crm_growth_decisions` satırında saklar. Günlük öneri `crm_growth_snapshots`'a zamanlayıcıdan yazılır (bkz. [[reports]]).
+- İşlem kaydı: `GROWTH_ARM_*`, `GROWTH_DAYS_SAVED`, `GROWTH_DECISION_*`, `GROWTH_SNAPSHOT_SAVED`.
+
 ## Kanal raporu (`/individual/channel-report`)
 
 - Dönem seçici (varsayılan son 30 gün, en çok 400 gün; İstanbul günü, uçlar dahil). Salt okuma.
 - **Getiren dağılımı:** `student_referrals.created_at` aralıkta → kaynak (Kurum kodu / Kampanya kodu / Öğretmen daveti)
   × getiren (kurum adı / kampanya adı + kod + sahibi / öğretmen adı = özel ders kurumunun adı) × kayıt sayısı, çoktan aza.
-- **"Nereden duydun?":** `student_signup_sources.created_at` aralıkta; sekiz seçenek (0 dahil), yalnız istatistik (KA8).
+- **"Nereden duydun?":** `student_signup_sources.created_at` aralıkta; on seçenek (0 dahil; `search` ve `store` YKS 527 ile gelir), yalnız istatistik (KA8).
 - Kodsuz ve soruyu atlayan kayıtların satırı yok → raporda görünmez (ekranda yazılı). Öğrenci adı / telefonu okunmaz;
   gelir payı hesaplanmaz (KA4). Önce yeni tablo okunur: 418 yoksa anlaşılır 503 gelir.
 - Saf toplama `lib/domain/individual/channel-report.ts` (testli); uç `GET /api/individual/channel-report?from&to`.

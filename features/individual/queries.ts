@@ -15,6 +15,9 @@ export const individualKeys = {
   channelReport: (from: string, to: string) => [...individualKeys.all, "channel-report", from, to] as const,
   dailyReport: (from: string, to: string) => [...individualKeys.all, "daily-report", from, to] as const,
   dailySignups: (day: string) => [...individualKeys.all, "daily-signups", day] as const,
+  growthReport: (from: string, to: string) => [...individualKeys.all, "growth", "report", from, to] as const,
+  growthBoard: () => [...individualKeys.all, "growth", "board"] as const,
+  growthDays: (armId: string) => [...individualKeys.all, "growth", "days", armId] as const,
   storeDownloads: (from: string, to: string) => [...individualKeys.all, "store-downloads", from, to] as const,
   webPayments: (month: string) => [...individualKeys.all, "web-payments", month] as const,
   storeSubscriptions: (q: StoreSubscriptionQuery) =>
@@ -80,6 +83,42 @@ export function useDailyReport() {
     queryFn: ({ signal }) => individualApi.dailyReport(from, to, signal),
     enabled,
     placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Büyüme hunisi; dönem seçici günlük raporla aynı (varsayılan son 30 gün). */
+export function useGrowthReport() {
+  const enabled = useAdminEnabled();
+  const { from, to } = useChannelReportRange();
+  return useQuery({
+    queryKey: individualKeys.growthReport(from, to),
+    queryFn: ({ signal }) => individualApi.growthReport(from, to, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Öneri + reklamlar + kararlar. Tablolar kurulmadıysa 503; tekrar denemek anlamsız. */
+export function useGrowthBoard() {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.growthBoard(),
+    queryFn: ({ signal }) => individualApi.growthBoard(signal),
+    enabled,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+/** Bir reklamın girilmiş günleri (gün girişi penceresi). */
+export function useGrowthDays(armId: string) {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: individualKeys.growthDays(armId),
+    queryFn: ({ signal }) => individualApi.growthDays(armId, signal),
+    enabled: enabled && armId !== "",
     staleTime: 60 * 1000,
   });
 }

@@ -6,6 +6,7 @@ export { AiCostPage } from "./components/AiCostPage";
 export { CampaignCodesPage } from "./components/CampaignCodesPage";
 export { ChannelReportPage } from "./components/ChannelReportPage";
 export { DailyReportPage } from "./components/DailyReportPage";
+export { GrowthPage } from "./components/GrowthPage";
 export { IndividualUsersPage } from "./components/IndividualUsersPage";
 export { WebPaymentsPage } from "./components/WebPaymentsPage";
 export { SchoolReportsPage } from "./components/SchoolReportsPage";

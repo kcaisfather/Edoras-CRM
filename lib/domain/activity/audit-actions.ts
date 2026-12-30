@@ -38,6 +38,14 @@ export const AUDIT_ACTIONS = [
   "CAMPAIGN_CODE_CREATED",
   "CAMPAIGN_CODE_DISABLED",
   "CAMPAIGN_CODE_ENABLED",
+  // Bireysel → Büyüme: reklam (etiket, kanal, bütçe, durum), günlük sayılar (gün sayısı ve aralığı), karar (durum).
+  // Karar metni ve sonucu yazılmaz (serbest metin, crm_growth_decisions'ta).
+  "GROWTH_ARM_CREATED",
+  "GROWTH_ARM_UPDATED",
+  "GROWTH_DAYS_SAVED",
+  "GROWTH_DECISION_CREATED",
+  "GROWTH_DECISION_CLOSED",
+  "GROWTH_SNAPSHOT_SAVED",
   // AI Koç web ödemesine iade kaydedildi (Edoras 420 / 485 `individual_refund_web_payment`; iade PayTR'de elle): sipariş
   // numarası + tutar + erişim kapandı mı yazılır; ödeyenin adı / e-postası / telefonu yazılmaz.
   "WEB_PAYMENT_REFUND_MARKED",
@@ -187,6 +195,9 @@ export const AUDIT_ENTITY_TYPES = [
   "question",
   "flashcard_deck",
   "campaign_code",
+  "growth_arm",
+  "growth_decision",
+  "growth_snapshot",
   "web_payment",
   "store_subscription",
   "individual_account",

@@ -89,16 +89,16 @@ describe("getiren dağılımı", () => {
 });
 
 describe('"Nereden duydun?" dağılımı', () => {
-  it("sekiz seçenek (0 dahil), çoktan aza; eşitlikte ekran sırası; listede olmayan değer sayılmaz", () => {
+  it("bütün seçenekler (0 dahil), çoktan aza; eşitlikte ekran sırası; listede olmayan değer sayılmaz", () => {
     const rows = ["tiktok", "instagram", "tiktok", "facebook", "other"].map((heard_from) => ({ heard_from }));
     const items = buildHeardFromBreakdown(rows);
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(10);
     expect(items.slice(0, 3)).toEqual([
       { value: "tiktok", count: 2 },
       { value: "instagram", count: 1 },
       { value: "other", count: 1 },
     ]);
-    expect(items.slice(3).map((i) => i.value)).toEqual(["youtube", "friend_family", "school", "teacher", "national_exam"]);
+    expect(items.slice(3).map((i) => i.value)).toEqual(["youtube", "search", "store", "friend_family", "school", "teacher", "national_exam"]);
     expect(items.reduce((sum, i) => sum + i.count, 0)).toBe(4);
   });
 });

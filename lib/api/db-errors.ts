@@ -251,6 +251,15 @@ const CONSTRAINTS: Record<string, [number, ApiErrorCode]> = {
   crm_report_subscriptions_day_check: [400, "VALIDATION"],
   crm_report_subscriptions_sections_check: [400, "VALIDATION"],
   crm_report_subscriptions_timezone_check: [400, "VALIDATION"],
+  // 20261230120000_crm_growth
+  crm_growth_arms_tag_key: [409, "GROWTH_TAG_TAKEN"],
+  crm_growth_arms_tag_check: [400, "VALIDATION"],
+  crm_growth_arms_name_check: [400, "VALIDATION"],
+  crm_growth_arms_budget_check: [400, "VALIDATION"],
+  crm_growth_arm_days_arm_id_fkey: [404, "NOT_FOUND"],
+  crm_growth_arm_days_values_check: [400, "VALIDATION"],
+  crm_growth_decisions_arm_id_fkey: [404, "NOT_FOUND"],
+  crm_growth_decisions_state_check: [400, "VALIDATION"],
   // Edoras migration 418 `campaign_codes` (Bireysel kampanya kodları; CRM yazar, lib/server/edoras.ts)
   campaign_codes_code_key: [409, "CAMPAIGN_CODE_TAKEN"],
   campaign_codes_code_check: [400, "VALIDATION"],

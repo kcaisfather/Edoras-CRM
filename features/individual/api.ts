@@ -11,6 +11,13 @@ import type {
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import type { DailyReport, DailySignup } from "@/lib/domain/individual/daily-report";
+import type { GrowthArmRecord, GrowthBoard, GrowthDayRecord, GrowthReport } from "@/lib/domain/individual/growth";
+import type {
+  GrowthArmInput,
+  GrowthDaysInput,
+  GrowthDecisionCloseInput,
+  GrowthDecisionInput,
+} from "@/lib/domain/individual/growth-schemas";
 import type { StoreDownloads } from "@/lib/domain/individual/store-downloads";
 import type { AiCostReport } from "@/lib/domain/individual/ai-cost";
 import type { SchoolAiCoachReport } from "@/lib/domain/individual/school-ai-coach";
@@ -26,6 +33,11 @@ import type { RefundInput, RefundResult, WebPaymentFilter } from "@/lib/domain/i
  *   GET  /api/individual/channel-report?from&to  → ChannelReport
  *   GET  /api/individual/daily-report?from&to    → DailyReport (gün gün sayılar)
  *   GET  /api/individual/daily-report/{day}      → DailySignup[] (o gün kayıt olanlar)
+ *   GET  /api/individual/growth?from&to          → GrowthReport (huni, kaynak, hafta)
+ *   GET  /api/individual/growth/board            → GrowthBoard (öneri, reklamlar, kararlar; 503 = tablolar kurulmadı)
+ *   POST /api/individual/growth/arms · PATCH …/arms/{id} → GrowthArmRecord (409 GROWTH_TAG_TAKEN; silme yok)
+ *   GET  /api/individual/growth/days?armId · PUT …/days  → GrowthDayRecord[] · { saved }
+ *   POST /api/individual/growth/decisions · PATCH …/decisions/{id} → { id }
  *   GET  /api/individual/store-downloads?from&to → StoreDownloads (App Store + Google Play)
  *   GET  /api/individual/web-payments?month      → WebPaymentList (AI Koç web ödemeleri, en yeni üstte)
  *   GET  /api/individual/web-payments/export?month&state → CSV (muhasebe dosyası)
@@ -57,6 +69,21 @@ export const individualApi = {
     apiRequest<DailyReport>(`/api/individual/daily-report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
   dailySignups: (day: string, signal?: AbortSignal) =>
     apiRequest<DailySignup[]>(`/api/individual/daily-report/${encodeURIComponent(day)}`, { signal }),
+  growthReport: (from: string, to: string, signal?: AbortSignal) =>
+    apiRequest<GrowthReport>(`/api/individual/growth?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
+  growthBoard: (signal?: AbortSignal) => apiRequest<GrowthBoard>("/api/individual/growth/board", { signal }),
+  growthDays: (armId: string, signal?: AbortSignal) =>
+    apiRequest<GrowthDayRecord[]>(`/api/individual/growth/days?armId=${encodeURIComponent(armId)}`, { signal }),
+  saveGrowthArm: (id: string | null, input: GrowthArmInput) =>
+    id === null
+      ? apiRequest<GrowthArmRecord>("/api/individual/growth/arms", { method: "POST", body: input })
+      : apiRequest<GrowthArmRecord>(`/api/individual/growth/arms/${encodeURIComponent(id)}`, { method: "PATCH", body: input }),
+  saveGrowthDays: (input: GrowthDaysInput) =>
+    apiRequest<{ saved: number }>("/api/individual/growth/days", { method: "PUT", body: input }),
+  createGrowthDecision: (input: GrowthDecisionInput) =>
+    apiRequest<{ id: string }>("/api/individual/growth/decisions", { method: "POST", body: input }),
+  closeGrowthDecision: (id: string, input: GrowthDecisionCloseInput) =>
+    apiRequest<{ id: string }>(`/api/individual/growth/decisions/${encodeURIComponent(id)}`, { method: "PATCH", body: input }),
   storeDownloads: (from: string, to: string, signal?: AbortSignal) =>
     apiRequest<StoreDownloads>(`/api/individual/store-downloads?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal }),
   webPayments: (month: string, signal?: AbortSignal) =>

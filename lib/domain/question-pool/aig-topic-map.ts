@@ -381,6 +381,14 @@ const AIG_MODEL_TOPIC_MAP: ReadonlyMap<string, number> = new Map([
   ["ardisik-basamak", 17], // TYT.MAT.02 · TYT Matematik / Sayı Basamakları
 ]);
 
+/**
+ * Kalıbın konusu elle mi verildi? Öyleyse kazanım kodu soruya uymuyor demektir; kodla bulunan kazanım da yanlış olur
+ * (30.12: "ardisik-basamak" MAT.9.1.4 ile "gerçek sayıların işlem özellikleri" kazanımına bağlanıyordu).
+ */
+export function hasModelTopicOverride(model: string | null | undefined): boolean {
+  return !!model && AIG_MODEL_TOPIC_MAP.has(model);
+}
+
 /** Felsefe grubu kodu (AYT.MANTIK.K1185) konu kimliğini kendisi taşır: K’den sonraki sayı "AYT Felsefe Grubu" konusudur. */
 const PHILOSOPHY_CODE = /^AYT\.(?:FELSEFE|PSIKOLOJI|SOSYOLOJI|MANTIK)\.K(\d+)$/;
 const PHILOSOPHY_TOPIC_MIN = 1163; // Felsefeyi Tanıma

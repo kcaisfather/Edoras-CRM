@@ -7,7 +7,7 @@ import { questionAutoCheckIssues } from "@/lib/domain/question-pool/auto-check";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
 import { REPEAT_PATTERN_ISSUE, isRepeatPattern } from "@/lib/domain/question-pool/repeat-pattern";
 import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
-import { aigTopicId } from "@/lib/domain/question-pool/aig-topic-map";
+import { aigTopicId, hasModelTopicOverride } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
 import { buildTopicChoices, topicLabel, type TopicChoices } from "@/lib/domain/question-pool/topic-choice";
 import { applyQuestionEdit, changedQuestionFields } from "@/lib/domain/question-pool/edit";
@@ -308,15 +308,19 @@ export type PanelTransfer = "transferred" | "ambiguous" | "not_found";
  * Kazanımı eşleşmeyen AIG kodu konusu biliniyorsa (`aigTopicId`) kazanımsız, konulu aktarılır (04.12; ünite tablosu 24.12).
  * Konu, kazanım ÖSYM eşleme listesinden gelmediyse eşleşen soruya da yazılır: Maarif kazanımının (MAT.9.1.3) panelde
  * birden çok konu bağı var, panel kuralı böyle kazanımda konuyu boş bırakır; kalıbın konusu ise bellidir.
+ * Konusu kalıba göre elle verilmiş soru (`hasModelTopicOverride`) kazanımsız gider: kodu soruya uymuyor.
  */
 async function transferToPanel(row: PoolRow): Promise<PanelTransfer> {
   const subject = resolvePoolSubject(row.subject, row.objective_code);
   if (!subject || !row.objective_code) return "not_found";
+  const codeUnfit = row.source === "AIG" && row.program === "yks" && hasModelTopicOverride(row.model);
   // ÖSYM eşleme listesi yalnız YKS kodları içerir.
-  const mappedId = row.program === "yks" ? OSYM_OBJECTIVE_MAP.get(row.objective_code) : undefined;
+  const mappedId = row.program === "yks" && !codeUnfit ? OSYM_OBJECTIVE_MAP.get(row.objective_code) : undefined;
   const match = mappedId
     ? ({ kind: "matched", objectiveId: mappedId } as const)
-    : matchPoolObjective(subject, await findEdorasObjectiveCandidates(row.objective_code), row.program);
+    : codeUnfit
+      ? ({ kind: "not_found" } as const)
+      : matchPoolObjective(subject, await findEdorasObjectiveCandidates(row.objective_code), row.program);
   const aigTopic = !mappedId && row.source === "AIG" && row.program === "yks" ? aigTopicId(row.objective_code, row.model) : undefined;
   if (match.kind !== "matched" && aigTopic === undefined) return match.kind;
   await upsertEdorasMiniTestQuestion({

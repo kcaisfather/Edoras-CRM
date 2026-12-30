@@ -1,4 +1,4 @@
-/** Otomatik onayda tekrar kalıp kuralı uçtan uca: CRM satırları bellekte, panel çağrıları sahte. */
+/** Otomatik onayda tekrar kalıp kuralı ve panele aktarım uçtan uca: CRM satırları bellekte, panel çağrıları sahte. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown> & { id: string };
@@ -96,5 +96,23 @@ describe("ön incelemede tekrar kalıp", () => {
     expect(await review()).toMatchObject({ reviewed: 0, autoApproved: 0, failed: 1 });
     expect(saved().status).toBe("PENDING");
     expect(saved().ai_reviewed_at).toBeUndefined();
+  });
+});
+
+describe("panele aktarımda kazanım", () => {
+  const matching = { objectiveId: 5027, source: "learning_objective", subjectLabel: "Matematik", program: "yks" };
+
+  it("konusu kalıba göre elle verilmiş soru kazanımsız, doğru konuyla gider", async () => {
+    store.rows = [question(NEW_ID, { objective_code: "MAT.9.1.4", model: "ardisik-basamak" })];
+    panel.candidates.mockResolvedValue([matching]);
+    expect(await review()).toMatchObject({ autoApproved: 1, failed: 0 });
+    expect(panel.upsert).toHaveBeenCalledWith(expect.objectContaining({ objective_id: null, topic_id: 17, subject: "Matematik" }));
+  });
+
+  it("aynı kodlu başka kalıp kazanımına bağlanmaya devam eder", async () => {
+    store.rows = [question(NEW_ID, { objective_code: "MAT.9.1.4" })];
+    panel.candidates.mockResolvedValue([matching]);
+    expect(await review()).toMatchObject({ autoApproved: 1, failed: 0 });
+    expect(panel.upsert).toHaveBeenCalledWith(expect.objectContaining({ objective_id: 5027 }));
   });
 });

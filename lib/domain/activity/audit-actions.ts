@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = [
   // Karar metni ve sonucu yazılmaz (serbest metin, crm_growth_decisions'ta).
   "GROWTH_ARM_CREATED",
   "GROWTH_ARM_UPDATED",
+  "GROWTH_ARMS_SYNCED",
   "GROWTH_DAYS_SAVED",
   "GROWTH_DECISION_CREATED",
   "GROWTH_DECISION_CLOSED",

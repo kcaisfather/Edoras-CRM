@@ -13,11 +13,15 @@ import { GROWTH_NAME_MAX, GROWTH_TEXT_MAX, growthArmSchema } from "@/lib/domain/
 import { useSaveGrowthArm } from "../mutations";
 import { fieldErrors, GROWTH_TEXTAREA, GrowthField, GrowthFormDialog, serverFieldErrors } from "./GrowthFormDialog";
 
-/** Reklam ekle (`arm` null) ya da düzenle. Kural sunucuyla aynı şema. */
+/**
+ * Reklam ekle (`arm` null) ya da düzenle. Kural sunucuyla aynı şema. Reklam hesabından okunan kayıtta bütçe ve yayın durumu
+ * sorulmaz: sonraki okuma üzerine yazar.
+ */
 export function GrowthArmDialog({ arm, onClose }: { arm: GrowthArmRecord | null; onClose: () => void }) {
   const t = useTranslations("individual.growth.armForm");
   const tAds = useTranslations("individual.growth.ads");
   const save = useSaveGrowthArm();
+  const automatic = arm !== null && arm.externalId !== null;
   const [form, setForm] = useState(() => ({
     name: arm?.name ?? "",
     tag: arm?.tag ?? "",
@@ -57,7 +61,7 @@ export function GrowthArmDialog({ arm, onClose }: { arm: GrowthArmRecord | null;
     <GrowthFormDialog
       formId="growth-arm-form"
       title={t(arm ? "editTitle" : "createTitle")}
-      description={t("description")}
+      description={t(automatic ? "automatic" : "description")}
       submitLabel={t("save")}
       pending={save.isPending}
       error={save.error}
@@ -107,9 +111,11 @@ export function GrowthArmDialog({ arm, onClose }: { arm: GrowthArmRecord | null;
             </Select>
           )}
         </GrowthField>
-        <GrowthField id="ga-budget" label={t("budget")} error={errors.dailyBudgetKurus}>
-          {(a11y) => <Input {...a11y} inputMode="decimal" value={form.budget} placeholder="80" onChange={(e) => set("budget", e.target.value)} />}
-        </GrowthField>
+        {automatic ? null : (
+          <GrowthField id="ga-budget" label={t("budget")} error={errors.dailyBudgetKurus}>
+            {(a11y) => <Input {...a11y} inputMode="decimal" value={form.budget} placeholder="80" onChange={(e) => set("budget", e.target.value)} />}
+          </GrowthField>
+        )}
         <GrowthField id="ga-started" label={t("startedOn")} error={errors.startedOn}>
           {(a11y) => <Input {...a11y} type="date" value={form.startedOn} onChange={(e) => set("startedOn", e.target.value)} />}
         </GrowthField>
@@ -119,12 +125,14 @@ export function GrowthArmDialog({ arm, onClose }: { arm: GrowthArmRecord | null;
           <textarea {...a11y} className={GROWTH_TEXTAREA} value={form.note} maxLength={GROWTH_TEXT_MAX} onChange={(e) => set("note", e.target.value)} />
         )}
       </GrowthField>
-      <div className="flex items-center gap-2">
-        <Checkbox id="ga-active" checked={form.active} onCheckedChange={(v) => set("active", v === true)} />
-        <Label htmlFor="ga-active" className="font-normal">
-          {t("active")}
-        </Label>
-      </div>
+      {automatic ? null : (
+        <div className="flex items-center gap-2">
+          <Checkbox id="ga-active" checked={form.active} onCheckedChange={(v) => set("active", v === true)} />
+          <Label htmlFor="ga-active" className="font-normal">
+            {t("active")}
+          </Label>
+        </div>
+      )}
     </GrowthFormDialog>
   );
 }

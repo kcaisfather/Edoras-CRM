@@ -231,6 +231,22 @@
       "unknown": "Bilinmiyor",
       "unknownAd": "Listede olmayan etiket"
     },
+    "sync": {
+      "fresh": "Sayılar otomatik geliyor · son okuma {at}",
+      "waiting": "Sayılar otomatik gelecek; ilk okuma bekleniyor.",
+      "notReady": "Otomatik okuma henüz kurulmadı; sayılar elle girilir.",
+      "lastRead": "Son okuma {at}.",
+      "networks": {
+        "meta": "Instagram",
+        "google": "Google"
+      },
+      "issues": {
+        "not_configured": "{network} reklam hesabı bağlı değil; sayıları gelmiyor.",
+        "unauthorized": "{network} reklam hesabının izni geçersiz; bağlantı yenilenmeli.",
+        "unavailable": "{network} reklam sayıları şu an okunamıyor; bir sonraki turda yeniden denenecek.",
+        "stale": "{network} reklam sayıları bir günden uzun süredir yenilenmedi."
+      }
+    },
     "ads": {
       "title": "Reklamlar",
       "hint": "Son {days} gün. Etkin reklamların günlük toplamı {total}, sınır {cap}.",
@@ -244,8 +260,8 @@
       "exactCount": "{count} kesin",
       "probableCount": "{count} olası",
       "noSignups": "henüz kayıt yok",
-      "lastDay": "son giriş {day}",
-      "noDays": "sayı girilmedi",
+      "lastDay": "son gün {day}",
+      "noDays": "sayı yok",
       "cols": {
         "ad": "Reklam",
         "spend": "Harcama",
@@ -289,6 +305,7 @@
       "startedOn": "Başlangıç günü",
       "note": "Not",
       "active": "Etkin (şu an yayında)",
+      "automatic": "Bütçe, yayın durumu ve günlük sayılar reklam hesabından okunur; değiştirmek için reklam hesabını kullanın.",
       "save": "Kaydet",
       "saved": "Reklam kaydedildi."
     },

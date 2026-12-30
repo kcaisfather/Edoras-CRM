@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain/individual/panel-actions";
 import { AI_COST_PATH, AI_COST_TIMEOUT_MS, parseAiCostReport, type AiCostReport } from "@/lib/domain/individual/ai-cost";
 import type { DayRange } from "@/lib/domain/individual/channel-report";
+import { AD_STATS_PATH, AD_STATS_TIMEOUT_MS, parseAdStats, type AdStats } from "@/lib/domain/individual/growth-sync";
 import {
   STORE_DOWNLOADS_PATH,
   STORE_DOWNLOADS_TIMEOUT_MS,
@@ -135,6 +136,14 @@ export async function requestPanelAiCost(month: string): Promise<AiCostReport> {
 export async function requestPanelStoreDownloads(range: DayRange): Promise<StoreDownloads> {
   const { status, body } = await postToPanel(STORE_DOWNLOADS_PATH, range, { timeoutMs: STORE_DOWNLOADS_TIMEOUT_MS });
   return unwrap(interpretPanelJsonResponse(status, body, parseStoreDownloads, "store-downloads"));
+}
+
+// ── Reklam sayıları (Büyüme, 30.12) ───────────────────────────────────────────────────────────
+
+/** Meta ve Google reklamları: gün gün harcama, bütçe, bağlantı etiketleri. Bir ağ okunamasa da öbürü gelir. */
+export async function requestPanelAdStats(range: DayRange): Promise<AdStats> {
+  const { status, body } = await postToPanel(AD_STATS_PATH, range, { timeoutMs: AD_STATS_TIMEOUT_MS });
+  return unwrap(interpretPanelJsonResponse(status, body, parseAdStats, "ad-stats"));
 }
 
 // ── Okul raporları (görev 127) ─────────────────────────────────────────────────────────────────

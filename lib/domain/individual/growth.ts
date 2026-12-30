@@ -20,6 +20,7 @@ import type {
   GrowthSignupDay,
   GrowthVerdict,
 } from "./growth-model";
+import type { AdSyncSummary } from "./growth-sync";
 import { STORE_PRODUCT_MONTHS } from "./store-subscriptions";
 
 export const GROWTH_CHANNELS = ["instagram", "tiktok", "google", "youtube", "other"] as const;
@@ -59,7 +60,12 @@ export function normalizeGrowthTag(value: string | null | undefined): string | n
 // --- Kayıtlar (CRM tabloları) -------------------------------------------------------------------------------------------
 
 export interface GrowthArmRecord extends GrowthArm {
+  /** Kullanıcının yazdığı etiket. */
   tag: string | null;
+  /** Reklam hesabındaki kimlik (`meta:…` / `google:…`); null = elle eklendi. */
+  externalId: string | null;
+  /** Reklamın bağlantılarından okunan etiketler (şimdikiler önce). */
+  linkTags: string[];
   channel: GrowthChannel;
   audience: GrowthAudience;
   startedOn: string | null;
@@ -114,22 +120,28 @@ export type SourceResolver = (origin: SignupOrigin | undefined, signupDay: strin
 
 /** Kaydı kaynağına bağlar: kesin etiket → olası reklam → yanıt → mağaza → site → bilinmiyor. Tahminle doldurmaz. */
 export function sourceResolver(arms: readonly GrowthArmRecord[], days: readonly GrowthDayRecord[]): SourceResolver {
-  const byTag = new Map(arms.flatMap((a) => (a.tag ? [[a.tag, a.id] as const] : [])));
   const spentOn = new Set(days.flatMap((d) => (d.spendKurus > 0 ? [`${d.armId}|${d.day}`] : [])));
+  const spentNear = (arm: GrowthArmRecord, signupDay: string): boolean =>
+    Array.from({ length: PROBABLE_DAYS + 1 }, (_, i) => addDays(signupDay, -i)).some((day) => spentOn.has(`${arm.id}|${day}`));
+  /**
+   * Etiketin reklamı. Aynı bağlantı birden çok reklamda olabilir (kopyalanan ya da yenilenen reklam): o günlerde harcayan
+   * öne geçer; eşitlikte kullanıcının yazdığı etiket, sonra etiketin reklamdaki sırası, sonra reklamların sırası.
+   */
+  const armOfTag = (tag: string, signupDay: string): string | null => {
+    const rank = (a: GrowthArmRecord) => (a.tag === tag ? -1 : a.linkTags.indexOf(tag));
+    const owners = arms.filter((a) => a.tag === tag || a.linkTags.includes(tag)).sort((a, b) => rank(a) - rank(b));
+    return (owners.find((a) => spentNear(a, signupDay)) ?? owners[0])?.id ?? null;
+  };
   const students = arms.filter((a) => a.audience === "student");
   const none = { tag: null, armId: null, heardFrom: null };
 
   return (origin, signupDay) => {
     const tag = normalizeGrowthTag(origin?.tag);
-    if (tag) return { ...none, kind: "tag", tag, armId: byTag.get(tag) ?? null };
+    if (tag) return { ...none, kind: "tag", tag, armId: armOfTag(tag, signupDay) };
     const heardFrom = origin?.heardFrom ?? null;
     const channel = heardFrom ? HEARD_CHANNEL[heardFrom] : undefined;
     if (channel) {
-      const spending = students.filter(
-        (a) =>
-          a.channel === channel &&
-          Array.from({ length: PROBABLE_DAYS + 1 }, (_, i) => addDays(signupDay, -i)).some((day) => spentOn.has(`${a.id}|${day}`))
-      );
+      const spending = students.filter((a) => a.channel === channel && spentNear(a, signupDay));
       if (spending.length === 1) return { ...none, kind: "probable", armId: spending[0].id };
     }
     if (heardFrom && heardFrom !== "store") return { ...none, kind: "heard", heardFrom };
@@ -139,7 +151,8 @@ export function sourceResolver(arms: readonly GrowthArmRecord[], days: readonly 
   };
 }
 
-export const sourceKey = (s: GrowthSource): string => `${s.kind}:${s.tag ?? s.armId ?? s.heardFrom ?? ""}`;
+/** Aynı reklamın birden çok etiketi tek satırda toplanır. */
+export const sourceKey = (s: GrowthSource): string => `${s.kind}:${s.armId ?? s.tag ?? s.heardFrom ?? ""}`;
 
 // --- Kişi → huni --------------------------------------------------------------------------------------------------------
 
@@ -396,10 +409,20 @@ export function buildAdRows(input: {
     );
 }
 
-/** Etkin ama dünün harcaması girilmemiş öğrenci reklamları: eksik gün öneriyi yanıltır (model kurum reklamına bakmaz). */
+/**
+ * Elle eklenmiş, etkin ama dünün harcaması girilmemiş öğrenci reklamları: eksik gün öneriyi yanıltır (model kurum reklamına
+ * bakmaz). Reklam hesabından okunanlar burada yoktur; okuma aksarsa `sync.issues` söyler.
+ */
 export function missingDayArms(ads: readonly GrowthAdRow[], today: string): GrowthAdRow[] {
   const yesterday = addDays(today, -1);
-  return ads.filter((r) => r.arm.active && r.arm.audience === "student" && (r.arm.startedOn ?? "") <= yesterday && (r.lastDay ?? "") < yesterday);
+  return ads.filter(
+    (r) =>
+      r.arm.externalId === null &&
+      r.arm.active &&
+      r.arm.audience === "student" &&
+      (r.arm.startedOn ?? "") <= yesterday &&
+      (r.lastDay ?? "") < yesterday
+  );
 }
 
 /** Sayfanın tek cümlelik önerisi. */
@@ -468,6 +491,8 @@ export interface GrowthBoard {
   advice: GrowthAdvice;
   ads: GrowthAdRow[];
   decisions: GrowthDecision[];
+  /** Otomatik okumanın durumu; null = henüz kurulmadı (sayılar elle girilir). */
+  sync: AdSyncSummary | null;
 }
 
 /** `crm_growth_snapshots.payload`: o günün model çıktısı + o anki bütçeler. */

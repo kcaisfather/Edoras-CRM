@@ -14,9 +14,9 @@ Sunucu `lib/server/reports.ts`, saf kod `lib/domain/reports/{build,schedule}.ts`
   tetiklemede gider. Saatinde gönderim: Pro + `*/15 * * * *`, ya da harici zamanlayıcı / Supabase pg_cron + pg_net.
 - E-posta için `RESEND_API_KEY` + `EMAIL_FROM` şart (yoksa "Şimdi gönder" ve dağıtıcı 503 `MAIL_NOT_CONFIGURED`).
 
-## Aynı tetiklemede: günlük reklam önerisi (30.12)
+## Aynı tetiklemede: reklam sayıları ve günlük öneri (30.12)
 
-Dağıtıcı, yanıt gittikten sonra (`after`) `saveGrowthSnapshotQuietly` çağırır: Bireysel → Büyüme önerisi `crm_growth_snapshots`'a İstanbul günü başına bir kez yazılır. Hata yutulur ve günlüğe düşer; e-posta ayarı eksikken de çalışır, rapor gönderimini bekletmez ya da bozmaz.
+Dağıtıcı, yanıt gittikten sonra (`after`) önce `syncGrowthAdsQuietly` (reklam sayılarını panelden okur; bkz. [[individual-b2c]] "Büyüme"), sonra `saveGrowthSnapshotQuietly` çağırır: Bireysel → Büyüme önerisi `crm_growth_snapshots`'a İstanbul günü başına bir kez yazılır. Hata yutulur ve günlüğe düşer; e-posta ayarı eksikken de çalışır, rapor gönderimini bekletmez ya da bozmaz.
 
 ## "Bireysel özet" bölümü (`individualDaily`, 28.12)
 

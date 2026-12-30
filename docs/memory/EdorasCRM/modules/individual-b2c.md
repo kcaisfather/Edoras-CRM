@@ -38,18 +38,22 @@ Gün gün dört sayı: yeni kayıt, uygulamayı açan, deneme ekleyen, AI Koç b
 
 ## Büyüme (`/individual/growth`, 30.12)
 
-Öğrenci nereden geliyor, nereye kadar ilerliyor, hangi reklam daha ucuza getiriyor, neye karar verdik. Yalnız ADMIN, yalnız toplu sayı (ad / telefon / e-posta yok). **Yalnız önerir**: reklam hesabına bağlı değildir, bütçeyi insan değiştirir.
+Öğrenci nereden geliyor, nereye kadar ilerliyor, hangi reklam daha ucuza getiriyor, neye karar verdik. Yalnız ADMIN, yalnız toplu sayı (ad / telefon / e-posta yok). **Yalnız önerir**: reklam hesabından yalnız okur, bütçeyi insan değiştirir.
 
-> ⚠️ **30.12: kodlandı, yayında değil.** CRM migration'ı `20261230120000_crm_growth` uygulanmadan öneri / reklam / karar bölümleri "henüz kurulmadı" der, huni çalışır. Kesin reklam bağı YKS 527'yi (`student_install_sources`) bekler; tablo yokken boş sayılır ve ekranda yazar.
+> **30.12: sayfa yayında** (`20261230120000_crm_growth`). Otomatik okuma kodlandı, yayında değil: `20261230150000_crm_growth_auto` uygulanana dek ekran "henüz kurulmadı; sayılar elle girilir" der, her şey eskisi gibi çalışır. Kesin reklam bağı YKS 527'yi (`student_install_sources`) bekler; tablo yokken boş sayılır ve ekranda yazar.
 
 - Saf hesap `lib/domain/individual/growth.ts` (huni, kaynak, öneri cümlesi), `growth-model.ts` (bütçe önerisi), `growth-paste.ts` (reklam dökümü), `growth-schemas.ts`; birleştirme `lib/server/individual-growth.ts`; uçlar `/api/individual/growth/**`. Ekran `features/individual/components/Growth*.tsx`.
 - **Huni** (kayıt gününe göre): ilk 7 günde deneme (kayıt günü dahil) → 7.–13. günlerde geri geldi → AI Koç başlattı → ödedi. Süresi dolmayan kişi "yapmadı" değil "erken"dir; oran yalnız süresi dolanlardan, **payda 30'un altındaysa yüzde yazılmaz**.
 - **"Ödedi" yaklaşıktır** (`isPaidSubscription`): aylıkta dönem sonu başlangıçtan 10 günden uzak, 3 aylık alındığı an, iade ödeme değil. Tabanı AI Koç başlatanlardır.
-- **Kaynak sırası** (`sourceResolver`): bağlantıdaki reklam etiketi (kesin, yalnız Android) → olası reklam (öğrenci o kanalı söyledi ve kayıt günü ya da önceki 3 günde o kanalda harcaması olan TEK öğrenci reklamı var) → yanıt → mağaza → site → bilinmiyor.
+- **Kaynak sırası** (`sourceResolver`): bağlantıdaki reklam etiketi (`tag` ya da `link_tags`; kesin, yalnız Android; aynı etiket iki reklamdaysa o günlerde harcayan) → olası reklam (öğrenci o kanalı söyledi ve kayıt günü ya da önceki 3 günde o kanalda harcaması olan TEK öğrenci reklamı var) → yanıt → mağaza → site → bilinmiyor.
 - **Reklam silinmez**, kapatılır; etiket tekildir (409 `GROWTH_TAG_TAKEN`). Günler (reklam, gün) başına tek satır, yeniden kaydetmek üzerine yazar. Yapıştırmada hatalı satır varken hiçbiri kaydedilmez.
 - **Sınır günde 250 TL, bütün reklamlar** (`GROWTH_TOTAL_CAP_KURUS`): etkin kurum reklamlarının bütçesi düşülür, kalanı öğrenci reklamlarına bölünür. Model son 120 güne bakar; 30 kayıttan önce bütçe artırmaz / azaltmaz.
+- **Sayılar elle girilmez** (saf plan `growth-sync.ts`, yazan `lib/server/individual-growth-sync.ts`): rapor zamanlayıcısının her turunda panelin bireysel sunucusundan (`/api/public/crm-individual/ad-stats`; Meta reklam, Google kampanya başına) son 28 gün okunur, 28.12.2026 öncesi okunmaz.
+  - Eşleme: `external_id` → elle yazılmış `tag` bağlantıda geçiyorsa → aynı kanal + kitlede yayında tek elle eklenen kayıt → yeni kayıt (kitle: kampanya adında "kurum" varsa kurum). Bir kayda en çok bir reklam bağlanır; adaylarda yayındaki, sonra çok harcayan önde.
+  - Yazar: yayın durumu, bütçe, `link_tags` (eskiler atılmaz), günler (gösterimsiz gün 0). **Yazmaz: ad, kitle, not, `tag`.**
+  - Okunamayan ağın kayıtlarına dokunulmaz; okunan ağın listesinde olmayan bağlı reklam kapanır. Ağ durumu `crm_growth_sync`'te; ekran son okuma saatini ve aksayan ağı yazar. Günlük sayı düğmesi yalnız elle eklenen ya da ağı okunamayan reklamda çıkar.
 - Öneriden yazılan karar o anki öneriyi ve sayıları `crm_growth_decisions` satırında saklar. Günlük öneri `crm_growth_snapshots`'a zamanlayıcıdan yazılır (bkz. [[reports]]).
-- İşlem kaydı: `GROWTH_ARM_*`, `GROWTH_DAYS_SAVED`, `GROWTH_DECISION_*`, `GROWTH_SNAPSHOT_SAVED`.
+- İşlem kaydı: `GROWTH_ARM_*`, `GROWTH_ARMS_SYNCED` (yalnız reklam kaydı değiştiyse, tur başına bir satır), `GROWTH_DAYS_SAVED`, `GROWTH_DECISION_*`, `GROWTH_SNAPSHOT_SAVED`.
 
 ## Kanal raporu (`/individual/channel-report`)
 

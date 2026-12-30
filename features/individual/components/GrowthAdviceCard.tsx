@@ -5,7 +5,7 @@ import { NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { missingDayArms, type GrowthAdvice, type GrowthBoard } from "@/lib/domain/individual/growth";
 import type { DecisionDraft } from "./GrowthDecisionDialog";
-import { formatPercent, formatWholeLira } from "./format";
+import { formatPercent, formatTimestampDayTime, formatWholeLira } from "./format";
 
 /** Olasılık hiçbir zaman "%0" ya da "%100" yazılmaz: örnekleme sonucu kesinlik değildir. */
 export const formatProbability = (p: number): string => formatPercent(Math.min(0.99, Math.max(0.01, p)));
@@ -47,6 +47,7 @@ export function useAdviceText(board: GrowthBoard) {
 
 export function GrowthAdviceCard({ board, onDecide }: { board: GrowthBoard; onDecide: (draft: DecisionDraft) => void }) {
   const t = useTranslations("individual.growth.advice");
+  const tSync = useTranslations("individual.growth.sync");
   const { advice } = board;
   const { title, detail } = useAdviceText(board)(advice);
   const missing = missingDayArms(board.ads, board.today);
@@ -78,6 +79,12 @@ export function GrowthAdviceCard({ board, onDecide }: { board: GrowthBoard; onDe
           {t("missingDays", { names: missing.map((r) => r.arm.name).join(", ") })}
         </p>
       ) : null}
+      {board.sync?.issues.map(({ network, kind, okAt }) => (
+        <p key={network} role="status" className="text-sm text-amber-700 dark:text-amber-300">
+          {tSync(`issues.${kind}`, { network: tSync(`networks.${network}`) })}
+          {okAt ? ` ${tSync("lastRead", { at: formatTimestampDayTime(okAt) })}` : null}
+        </p>
+      ))}
       <p className="text-xs text-muted-foreground">{t("bestNote")}</p>
     </section>
   );

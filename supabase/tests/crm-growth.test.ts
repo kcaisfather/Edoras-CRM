@@ -1,11 +1,11 @@
-/** 20261230120000_crm_growth — reklamlar, günlük sayılar, kararlar, günlük fotoğraf (PGlite, düzenek harness.ts). */
+/** 20261230120000_crm_growth + 20261230150000_crm_growth_auto — reklamlar, günlük sayılar, kararlar, günlük fotoğraf, otomatik okuma (PGlite). */
 import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, helpers } from "./harness";
 
 let db: PGlite;
 const h = () => helpers(db);
-const TABLES = ["crm_growth_arms", "crm_growth_arm_days", "crm_growth_decisions", "crm_growth_snapshots"];
+const TABLES = ["crm_growth_arms", "crm_growth_arm_days", "crm_growth_decisions", "crm_growth_snapshots", "crm_growth_sync"];
 
 const arm = (tag: string | null, over: Record<string, unknown> = {}) => {
   const row = { name: "Video", channel: "instagram", audience: "student", budget: 8000, ...over };
@@ -78,6 +78,27 @@ describe("crm_growth_snapshots", () => {
     await db.query(sql, ['{"a":2}']);
     expect(await h().one("select payload from crm_growth_snapshots")).toEqual({ payload: { a: 1 } });
     expect(await h().failure("insert into crm_growth_snapshots (day, payload) values ('2026-12-31', '[]')")).toBe("crm_growth_snapshots_payload_check");
+  });
+});
+
+describe("otomatik okuma", () => {
+  const LINK = "insert into crm_growth_arms (name, channel, external_id, link_tags) values ('Oto', 'google', $1, $2)";
+  it("eski reklam elle eklenmiş sayılır; reklam kimliği tekil ve biçimli", async () => {
+    expect(await h().one("select external_id, link_tags from crm_growth_arms where id = $1", [armId])).toEqual({ external_id: null, link_tags: [] });
+    expect(await h().failure(LINK, ["google:456", ["a", "b"]])).toBeNull();
+    expect(await h().failure(LINK, ["google:456", []])).toBe("crm_growth_arms_external_id_key");
+    expect(await h().failure(LINK, ["tiktok:1", []])).toBe("crm_growth_arms_external_id_check");
+    expect(await h().failure(LINK, ["meta:1", ["a", null]])).toBe("crm_growth_arms_link_tags_check");
+  });
+
+  it("ağ başına tek satır; başarısız okuma son başarılı anı silmez", async () => {
+    const save = (columns: string, values: string, set: string) =>
+      h().failure(`insert into crm_growth_sync (${columns}) values (${values}) on conflict (network) do update set ${set}`);
+    expect(await save("network, state", "'meta', 'ok'", "state = excluded.state")).toBe("crm_growth_sync_ok_check");
+    expect(await save("network, state, ok_at", "'meta', 'ok', '2026-12-30T10:00:00Z'", "state = excluded.state")).toBeNull();
+    expect(await save("network, state", "'meta', 'unavailable'", "state = excluded.state")).toBeNull();
+    expect(await h().one("select state, ok_at is not null as read from crm_growth_sync")).toEqual({ state: "unavailable", read: true });
+    expect(await save("network, state", "'tiktok', 'unavailable'", "state = excluded.state")).toBe("crm_growth_sync_network_check");
   });
 });
 

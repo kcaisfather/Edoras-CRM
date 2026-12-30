@@ -198,6 +198,7 @@
       "CAMPAIGN_CODE_ENABLED": "Kampanya kodu yeniden açıldı",
       "GROWTH_ARM_CREATED": "Reklam eklendi",
       "GROWTH_ARM_UPDATED": "Reklam güncellendi",
+      "GROWTH_ARMS_SYNCED": "Reklamlar reklam hesaplarından güncellendi",
       "GROWTH_DAYS_SAVED": "Reklamın günlük sayıları kaydedildi",
       "GROWTH_DECISION_CREATED": "Reklam kararı yazıldı",
       "GROWTH_DECISION_CLOSED": "Reklam kararı sonuçlandırıldı",

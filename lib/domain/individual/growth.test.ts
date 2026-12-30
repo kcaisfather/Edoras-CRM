@@ -45,6 +45,8 @@ const arm = (over: Partial<GrowthArmRecord> = {}): GrowthArmRecord => ({
   audience: "student",
   active: true,
   dailyBudgetKurus: 8000,
+  externalId: null,
+  linkTags: [],
   startedOn: "2026-12-20",
   note: null,
   ...over,
@@ -166,6 +168,25 @@ describe("kaynak", () => {
     expect(normalizeGrowthTag("a b")).toBeNull();
   });
 
+  it("bağlantı etiketi de kesindir; aynı reklamın etiketleri tek satırda toplanır", () => {
+    const google = arm({ id: "g", tag: null, channel: "google", linkTags: ["gads-a", "gads-b"] });
+    const byTag = sourceResolver([google], []);
+    expect(["gads-a", "gads-b"].map((tag) => sourceKey(byTag(origin({ tag }), "2026-12-20")))).toEqual(["tag:g", "tag:g"]);
+  });
+
+  it("aynı etiketli iki reklamdan o günlerde harcayan seçilir; eşitlikte yazılan etiket, sonra etiket sırası", () => {
+    const old = arm({ id: "eski", tag: null, linkTags: ["yeni-etiket", "t"] });
+    const copy = arm({ id: "kopya", tag: null, linkTags: ["t"] });
+    const own = arm({ id: "sahip", tag: "t" });
+    const armOf = (list: GrowthArmRecord[], days: GrowthDayRecord[], day: string) => sourceResolver(list, days)(origin({ tag: "t" }), day).armId;
+    const days = [spend("eski", "2026-12-20"), spend("kopya", "2026-12-28")];
+    expect([armOf([old, copy], days, "2026-12-20"), armOf([old, copy], days, "2026-12-29")]).toEqual(["eski", "kopya"]);
+    const both = [spend("eski", "2026-12-20"), spend("kopya", "2026-12-20"), spend("sahip", "2026-12-20")];
+    expect(armOf([old, copy], both, "2026-12-20")).toBe("kopya");
+    expect(armOf([old, copy, own], both, "2026-12-20")).toBe("sahip");
+    expect(armOf([old, copy], [], "2026-12-20")).toBe("kopya");
+  });
+
   it("olası reklam: o kanalda kayıt günü ya da önceki 3 günde harcaması olan tek öğrenci reklamı", () => {
     expect(key({ heardFrom: "instagram" })).toBe("probable:ig");
     expect(key({ heardFrom: "instagram" }, "2026-12-23")).toBe("probable:ig");
@@ -199,7 +220,7 @@ describe("kaynak", () => {
     const list = people(events, { resolve, origins: new Map([["a", origin({ tag: "meta-ig-hedef-video" })]]) });
     const rows = buildSourceRows(list, arms, TODAY);
     expect(rows.map((r) => [r.key, r.armName, r.funnel.signups])).toEqual([
-      ["tag:meta-ig-hedef-video", "Hedef videosu", 1],
+      ["tag:ig", "Hedef videosu", 1],
       ["unknown:", null, 3],
     ]);
   });
@@ -254,6 +275,8 @@ describe("model girdisi ve reklam tablosu", () => {
     expect(rows[2]).toMatchObject({ lastDay: null, spendKurus: 0 });
     expect(missingDayArms(rows, TODAY).map((r) => r.arm.id)).toEqual(["ig"]);
     expect(missingDayArms(rows, "2026-12-29")).toEqual([]);
+    // Reklam hesabından okunan kayıtta eksik günü kullanıcı girmez.
+    expect(missingDayArms(rows.map((r) => ({ ...r, arm: { ...r.arm, externalId: "meta:1" } })), TODAY)).toEqual([]);
   });
 });
 

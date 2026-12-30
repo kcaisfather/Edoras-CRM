@@ -1352,7 +1352,7 @@ const WEB_PAYMENT_COLUMNS_420 =
   "provider_order_id, user_id, product_id, months, amount_kurus, paid_total_kurus, vat_rate_percent, status, settle_outcome, payer_name, payer_email, payer_phone, payer_city, payer_district, period_start, period_end, subscription_id, paid_at, refunded_at, refunded_by";
 
 /** PostgREST "sütun yok" (42703) → dbError gerekçesi; yalnız eksik migration'a düşmek için kullanılır. */
-function isMissingColumn(err: unknown): boolean {
+export function isMissingColumn(err: unknown): boolean {
   return err instanceof HttpError && err.reason === "db:42703";
 }
 

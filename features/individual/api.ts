@@ -11,7 +11,7 @@ import type {
 import type { StoreSubscriptionQuery } from "@/lib/domain/individual/store-subscriptions";
 import type { CampaignCode, ChannelReport, StoreSubscriptionList, WebPaymentList } from "@/lib/domain/individual/types";
 import type { DailyReport, DailySignup } from "@/lib/domain/individual/daily-report";
-import type { GrowthArmRecord, GrowthBoard, GrowthDayRecord, GrowthReport } from "@/lib/domain/individual/growth";
+import type { GrowthBoard, GrowthDayRecord, GrowthReport } from "@/lib/domain/individual/growth";
 import type {
   GrowthArmInput,
   GrowthDaysInput,
@@ -35,7 +35,7 @@ import type { RefundInput, RefundResult, WebPaymentFilter } from "@/lib/domain/i
  *   GET  /api/individual/daily-report/{day}      → DailySignup[] (o gün kayıt olanlar)
  *   GET  /api/individual/growth?from&to          → GrowthReport (huni, kaynak, hafta)
  *   GET  /api/individual/growth/board            → GrowthBoard (öneri, reklamlar, kararlar; 503 = tablolar kurulmadı)
- *   POST /api/individual/growth/arms · PATCH …/arms/{id} → GrowthArmRecord (409 GROWTH_TAG_TAKEN; silme yok)
+ *   POST /api/individual/growth/arms · PATCH …/arms/{id} → { id } (409 GROWTH_TAG_TAKEN; silme yok)
  *   GET  /api/individual/growth/days?armId · PUT …/days  → GrowthDayRecord[] · { saved }
  *   POST /api/individual/growth/decisions · PATCH …/decisions/{id} → { id }
  *   GET  /api/individual/store-downloads?from&to → StoreDownloads (App Store + Google Play)
@@ -76,8 +76,8 @@ export const individualApi = {
     apiRequest<GrowthDayRecord[]>(`/api/individual/growth/days?armId=${encodeURIComponent(armId)}`, { signal }),
   saveGrowthArm: (id: string | null, input: GrowthArmInput) =>
     id === null
-      ? apiRequest<GrowthArmRecord>("/api/individual/growth/arms", { method: "POST", body: input })
-      : apiRequest<GrowthArmRecord>(`/api/individual/growth/arms/${encodeURIComponent(id)}`, { method: "PATCH", body: input }),
+      ? apiRequest<{ id: string }>("/api/individual/growth/arms", { method: "POST", body: input })
+      : apiRequest<{ id: string }>(`/api/individual/growth/arms/${encodeURIComponent(id)}`, { method: "PATCH", body: input }),
   saveGrowthDays: (input: GrowthDaysInput) =>
     apiRequest<{ saved: number }>("/api/individual/growth/days", { method: "PUT", body: input }),
   createGrowthDecision: (input: GrowthDecisionInput) =>

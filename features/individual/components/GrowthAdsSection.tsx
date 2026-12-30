@@ -6,22 +6,33 @@ import { CalendarPlus, NotebookPen, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { suggestedChange, type GrowthAdRow, type GrowthArmRecord, type GrowthBoard } from "@/lib/domain/individual/growth";
+import { needsManualDays } from "@/lib/domain/individual/growth-sync";
 import { cn } from "@/lib/utils";
 import { useAdviceText } from "./GrowthAdviceCard";
 import { GrowthArmDialog } from "./GrowthArmDialog";
 import { GrowthDaysDialog } from "./GrowthDaysDialog";
 import type { DecisionDraft } from "./GrowthDecisionDialog";
 import { GROWTH_REGION, GROWTH_TABLE } from "./GrowthFunnelSections";
-import { formatIsoDay, formatKurus, formatWholeLira } from "./format";
+import { formatIsoDay, formatKurus, formatTimestampDayTime, formatWholeLira } from "./format";
 
 const COUNT = new Intl.NumberFormat("tr-TR");
 
 /** Reklamlar: harcama, tıklama, kayıt, tahmini maliyet aralığı ve önerilen bütçe; reklam ve gün girişi pencereleri. */
 export function GrowthAdsSection({ board, onDecide }: { board: GrowthBoard; onDecide: (draft: DecisionDraft) => void }) {
   const t = useTranslations("individual.growth.ads");
+  const tSync = useTranslations("individual.growth.sync");
   const [editing, setEditing] = useState<GrowthArmRecord | "new" | null>(null);
   const [daysFor, setDaysFor] = useState<string | null>(null);
   const overCap = board.activeBudgetKurus > board.totalCapKurus;
+  const manual = board.ads.filter((r) => needsManualDays(r.arm, board.sync));
+  // Otomatik okuma kurulmadıysa ya da durumu bilinmiyorsa susmak yerine söylenir; okunamayan ağ öneri kutusundadır.
+  const freshness = !board.sync
+    ? tSync("notReady")
+    : board.sync.readAt
+      ? tSync("fresh", { at: formatTimestampDayTime(board.sync.readAt) })
+      : board.sync.issues.length === 0
+        ? tSync("waiting")
+        : null;
 
   return (
     <section aria-labelledby="growth-ads-title" className="space-y-2">
@@ -37,15 +48,17 @@ export function GrowthAdsSection({ board, onDecide }: { board: GrowthBoard; onDe
               cap: formatWholeLira(board.totalCapKurus),
             })}
           </p>
+          {freshness ? <p className="text-xs text-muted-foreground">{freshness}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          {board.ads.length > 0 ? (
-            <Button size="sm" variant="outline" onClick={() => setDaysFor(board.ads[0].arm.id)}>
+          {/* Etkinler üstte sıralıdır: girilecek günü olan bir reklam yoksa düğme çıkmaz. */}
+          {manual[0]?.arm.active ? (
+            <Button size="sm" variant="outline" onClick={() => setDaysFor(manual[0].arm.id)}>
               <CalendarPlus />
               {t("addDays")}
             </Button>
           ) : null}
-          <Button size="sm" onClick={() => setEditing("new")}>
+          <Button size="sm" variant={board.sync ? "outline" : "default"} onClick={() => setEditing("new")}>
             <Plus />
             {t("add")}
           </Button>
@@ -77,7 +90,7 @@ export function GrowthAdsSection({ board, onDecide }: { board: GrowthBoard; onDe
       )}
 
       {editing ? <GrowthArmDialog arm={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
-      {daysFor ? <GrowthDaysDialog initialArmId={daysFor} ads={board.ads} today={board.today} onClose={() => setDaysFor(null)} /> : null}
+      {daysFor ? <GrowthDaysDialog initialArmId={daysFor} ads={manual} today={board.today} onClose={() => setDaysFor(null)} /> : null}
     </section>
   );
 }
@@ -105,6 +118,7 @@ function AdRow({
   const verdict = change?.verdict ?? (board.phase === "collecting" ? "wait" : "keep");
   const costPerSignup = result?.costPerSignupKurus;
   const muted = "block text-xs text-muted-foreground";
+  const tags = [...new Set([...(arm.tag ? [arm.tag] : []), ...arm.linkTags])].join(", ");
 
   const decide = () => {
     if (!change) return;
@@ -129,8 +143,8 @@ function AdRow({
         <span className={muted}>
           {[t(`channels.${arm.channel}`), student ? null : t("institution"), arm.active ? null : t("closed")].filter(Boolean).join(" · ")}
         </span>
-        <span className={cn(muted, "max-w-56 truncate font-mono")} title={arm.tag ?? undefined}>
-          {arm.tag ?? t("noTag")}
+        <span className={cn(muted, "max-w-56 truncate font-mono")} title={tags || undefined}>
+          {tags || t("noTag")}
         </span>
       </TableCell>
       <TableCell className="text-right tabular-nums">
@@ -174,9 +188,11 @@ function AdRow({
               <NotebookPen />
             </Button>
           ) : null}
-          <Button size="icon" variant="ghost" onClick={() => onDays(arm.id)} aria-label={`${t("addDays")}: ${arm.name}`} title={t("addDays")}>
-            <CalendarPlus />
-          </Button>
+          {needsManualDays(arm, board.sync) ? (
+            <Button size="icon" variant="ghost" onClick={() => onDays(arm.id)} aria-label={`${t("addDays")}: ${arm.name}`} title={t("addDays")}>
+              <CalendarPlus />
+            </Button>
+          ) : null}
           <Button size="icon" variant="ghost" onClick={() => onEdit(arm)} aria-label={`${t("edit")}: ${arm.name}`} title={t("edit")}>
             <Pencil />
           </Button>

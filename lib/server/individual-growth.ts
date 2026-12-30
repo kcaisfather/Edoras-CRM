@@ -21,6 +21,7 @@ import {
   type GrowthPerson,
   type GrowthReport,
 } from "@/lib/domain/individual/growth";
+import { summarizeAdSync, type AdSyncState } from "@/lib/domain/individual/growth-sync";
 import { runGrowthModel, type GrowthModelResult } from "@/lib/domain/individual/growth-model";
 import type {
   GrowthArmInput,
@@ -34,6 +35,7 @@ import { recordAudit, recordSystemAudit } from "./audit";
 import {
   fetchAll,
   getEdorasSignupOrigins,
+  isMissingColumn,
   listEdorasCoachSubscriptionsBetween,
   listEdorasPersonEventsBetween,
 } from "./edoras";
@@ -47,6 +49,8 @@ import { staffNameMap } from "./staff";
  */
 
 const ARM_COLUMNS = "id, tag, name, channel, audience, active, daily_budget_kurus, started_on, note";
+/** 20261230150000 ile gelen iki sütun; uygulanmadıysa bütün reklamlar elle eklenmiş sayılır. */
+const ARM_COLUMNS_AUTO = `${ARM_COLUMNS}, external_id, link_tags`;
 const DECISION_COLUMNS = "id, created_at, created_by, arm_id, title, expectation, model_snapshot, status, outcome, closed_at";
 /** Ekrandaki karar sayısı; eskiler tabloda durur. */
 const DECISION_LIMIT = 100;
@@ -61,6 +65,8 @@ interface ArmRow {
   daily_budget_kurus: number;
   started_on: string | null;
   note: string | null;
+  external_id?: string | null;
+  link_tags?: string[];
 }
 
 const toArm = (r: ArmRow): GrowthArmRecord => ({
@@ -73,6 +79,8 @@ const toArm = (r: ArmRow): GrowthArmRecord => ({
   dailyBudgetKurus: r.daily_budget_kurus,
   startedOn: r.started_on,
   note: r.note,
+  externalId: r.external_id ?? null,
+  linkTags: r.link_tags ?? [],
 });
 
 const armFields = (input: GrowthArmInput) => ({
@@ -114,11 +122,21 @@ const toDecision = (r: DecisionRow, names: ReadonlyMap<string, string>): GrowthD
 
 // --- Okuma ---------------------------------------------------------------------------------------------------------------
 
-async function listArms(): Promise<GrowthArmRecord[]> {
+/** Bütün reklamlar, oluşturulma sırasıyla. `autoReady`: otomatik okuma migration'ı uygulanmış mı. */
+export async function listGrowthArms(): Promise<{ arms: GrowthArmRecord[]; autoReady: boolean }> {
   const db = getSupabaseAdminClient();
-  return (await fetchAll<ArmRow>((a, b) => db.from("crm_growth_arms").select(ARM_COLUMNS).order("created_at").order("id").range(a, b))).map(
-    toArm
-  );
+  const read = async (columns: string) =>
+    (
+      await fetchAll<ArmRow>((a, b) =>
+        db.from("crm_growth_arms").select(columns).order("created_at").order("id").range(a, b).overrideTypes<ArmRow[], { merge: false }>()
+      )
+    ).map(toArm);
+  try {
+    return { arms: await read(ARM_COLUMNS_AUTO), autoReady: true };
+  } catch (err) {
+    if (!isMissingColumn(err)) throw err;
+    return { arms: await read(ARM_COLUMNS), autoReady: false };
+  }
 }
 
 type DayRow = { arm_id: string; day: string; spend_kurus: number; impressions: number; clicks: number };
@@ -131,7 +149,7 @@ const toDay = (r: DayRow): GrowthDayRecord => ({
   clicks: r.clicks,
 });
 
-async function listArmDays(from: string, to: string): Promise<GrowthDayRecord[]> {
+export async function listGrowthDays(from: string, to: string): Promise<GrowthDayRecord[]> {
   const db = getSupabaseAdminClient();
   const rows = await fetchAll<DayRow>((a, b) =>
     db
@@ -146,7 +164,7 @@ async function listArmDays(from: string, to: string): Promise<GrowthDayRecord[]>
   return rows.map(toDay);
 }
 
-const isNotInstalled = (err: unknown): boolean => err instanceof HttpError && err.code === "CONFIG_MISSING";
+export const isNotInstalled = (err: unknown): boolean => err instanceof HttpError && err.code === "CONFIG_MISSING";
 
 interface Ads {
   arms: GrowthArmRecord[];
@@ -155,7 +173,7 @@ interface Ads {
 
 /** Aralıktaki kayıtları bağlamaya yeten reklam verisi: olası reklam kuralı kayıttan 3 gün geriye bakar. */
 async function loadAds(range: DayRange): Promise<Ads> {
-  const [arms, days] = await Promise.all([listArms(), listArmDays(addDays(range.from, -3), range.to)]);
+  const [{ arms }, days] = await Promise.all([listGrowthArms(), listGrowthDays(addDays(range.from, -3), range.to)]);
   return { arms, days };
 }
 
@@ -212,10 +230,22 @@ async function listDecisions(): Promise<GrowthDecision[]> {
   return ((data ?? []) as DecisionRow[]).map((r) => toDecision(r, names));
 }
 
+/** Ağların son okunma durumu; otomatik okuma kurulmadıysa null. */
+async function listSyncStates(): Promise<AdSyncState[] | null> {
+  const { data, error } = await getSupabaseAdminClient().from("crm_growth_sync").select("network, state, checked_at, ok_at").order("network");
+  if (error) {
+    const err = dbError(error);
+    if (isNotInstalled(err)) return null;
+    throw err;
+  }
+  const rows = (data ?? []) as { network: AdSyncState["network"]; state: AdSyncState["state"]; checked_at: string; ok_at: string | null }[];
+  return rows.map((r) => ({ network: r.network, state: r.state, checkedAt: r.checked_at, okAt: r.ok_at }));
+}
+
 /** Öneri, reklam tablosu ve karar günlüğü. `crm_growth_*` yoksa 503 CONFIG_MISSING. */
 export async function getGrowthBoard(): Promise<GrowthBoard> {
   const today = todayIso();
-  const [{ arms, days, people, model }, decisions] = await Promise.all([runModel(today), listDecisions()]);
+  const [{ arms, days, people, model }, decisions, syncStates] = await Promise.all([runModel(today), listDecisions(), listSyncStates()]);
   return {
     today,
     windowDays: GROWTH_WINDOW_DAYS,
@@ -225,6 +255,7 @@ export async function getGrowthBoard(): Promise<GrowthBoard> {
     advice: growthAdvice(model, arms),
     ads: buildAdRows({ arms, days, people, model }),
     decisions,
+    sync: syncStates && summarizeAdSync(syncStates, Date.now()),
   };
 }
 
@@ -250,16 +281,16 @@ const armDetails = (arm: GrowthArmRecord) => ({
   dailyBudgetKurus: arm.dailyBudgetKurus,
 });
 
-export async function createGrowthArm(input: GrowthArmInput, staff: StaffContext): Promise<GrowthArmRecord> {
+export async function createGrowthArm(input: GrowthArmInput, staff: StaffContext): Promise<{ id: string }> {
   const { data, error } = await getSupabaseAdminClient().from("crm_growth_arms").insert(armFields(input)).select(ARM_COLUMNS).single();
   if (error) throw dbError(error);
   const arm = toArm(data as ArmRow);
   await recordAudit(staff, { action: "GROWTH_ARM_CREATED", entityType: "growth_arm", entityId: arm.id, entityLabel: arm.name, details: armDetails(arm) });
-  return arm;
+  return { id: arm.id };
 }
 
 /** Reklamın tamamı yazılır; "kapat" = `active: false`. Silme yoktur (harcama geçmişi kalır). */
-export async function updateGrowthArm(id: string, input: GrowthArmInput, staff: StaffContext): Promise<GrowthArmRecord> {
+export async function updateGrowthArm(id: string, input: GrowthArmInput, staff: StaffContext): Promise<{ id: string }> {
   const { data, error } = await getSupabaseAdminClient()
     .from("crm_growth_arms")
     .update(armFields(input))
@@ -270,7 +301,7 @@ export async function updateGrowthArm(id: string, input: GrowthArmInput, staff: 
   if (!data) throw new HttpError(404, "NOT_FOUND");
   const arm = toArm(data as ArmRow);
   await recordAudit(staff, { action: "GROWTH_ARM_UPDATED", entityType: "growth_arm", entityId: arm.id, entityLabel: arm.name, details: armDetails(arm) });
-  return arm;
+  return { id };
 }
 
 /** Günlük sayılar; var olan günün üzerine yazılır. Tek istekte hepsi ya da hiçbiri. */
@@ -364,7 +395,7 @@ export async function closeGrowthDecision(id: string, input: GrowthDecisionClose
 
 /**
  * Modelin günlük çıktısını saklar (İstanbul günü başına bir satır; ikinci çağrı hiçbir şey yazmaz). Rapor dağıtıcısının
- * yanıtından SONRA çalışır (app/api/cron/reports) ve asla hata fırlatmaz: rapor gönderimini geciktiremez, bozamaz.
+ * yanıtından ve reklam sayılarının okunmasından SONRA çalışır (app/api/cron/reports) ve asla hata fırlatmaz: rapor gönderimini geciktiremez, bozamaz.
  */
 export async function saveGrowthSnapshotQuietly(): Promise<void> {
   try {

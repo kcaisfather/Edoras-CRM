@@ -47,8 +47,8 @@ Supabase'e taşındı. Bu klasör ajanlar ve ekip için **modüler hafızadır**
   kartı; "Mağazadan yeniden çek" / "Hesabı sil" panelin bireysel sunucusuna HTTP — env `EDORAS_INDIVIDUAL_URL` +
   `EDORAS_CRM_INTERNAL_SECRET`) + **Kurum öder AI Koç** (görev 92, 2026-12-01: kurum başı aylık sayım + fatura tutarı,
   salt okuma; `ai_coach_school` yalnız YKS okulunda açılır — Edoras 448 UYGULANMADI); yalnız ADMIN; ⚠️ panel migration 418 / 420 / 421 uygulanmadan ekranlar canlıda açılmaz
-  (Kullanıcı ara açılır, eksik alanları gizler) + **Büyüme** (30.12, yayında değil: kayıt hunisi, kaynaklar, reklam harcaması,
-  bütçe önerisi, karar günlüğü; CRM migration `20261230120000_crm_growth`) → [modules/individual-b2c.md](modules/individual-b2c.md)
+  (Kullanıcı ara açılır, eksik alanları gizler) + **Büyüme** (30.12 yayında: kayıt hunisi, kaynaklar, reklam harcaması,
+  bütçe önerisi, karar günlüğü; reklam sayıları otomatik okunur — `20261230150000_crm_growth_auto` bekliyor) → [modules/individual-b2c.md](modules/individual-b2c.md)
 - **Yönetim (KCA Panel ortak verisi, 2026-10-14):** Yönetim Görevleri, Network, Toplantı Notları — KCA Panel'in Turso
   veritabanı, yalnız Edoras etiketli → [modules/management-kca.md](modules/management-kca.md)
 

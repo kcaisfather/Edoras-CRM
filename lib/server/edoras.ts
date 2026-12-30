@@ -45,6 +45,7 @@ import {
   type ObjectionRow,
 } from "@/lib/domain/question-pool/objections";
 import { QUESTION_PROGRAMS, type QuestionProgram } from "@/lib/domain/question-pool/rules";
+import type { ActiveTwinState } from "@/lib/domain/question-pool/repeat-pattern";
 import {
   STORE_PLATFORMS,
   storeGroupWhere,
@@ -951,6 +952,40 @@ export async function listEdorasActiveMiniTestTopics(crmQuestionIds: string[]): 
   return new Map(
     ((data ?? []) as { crm_question_id: string; topic_id: number | null }[]).map((r) => [r.crm_question_id, r.topic_id]),
   );
+}
+
+/**
+ * Verilen CRM sorularından panelde etkin olanların sayısı ile bağlı oldukları kazanım ve konunun etkin soru sayıları
+ * (tekrar kalıp kuralı: `isRepeatPattern`). Aynı kalıp + kazanım kodu aynı yere yazıldığından ilk ikizin bağı yeter.
+ */
+export async function getEdorasActiveTwinState(crmQuestionIds: string[], program: QuestionProgram): Promise<ActiveTwinState> {
+  if (crmQuestionIds.length === 0) return { twinCount: 0, targetCounts: [] };
+  const db = getEdorasAdminClient();
+  const { data, error } = await db
+    .from("mini_test_questions")
+    .select("objective_id, topic_id")
+    .eq("active", true)
+    .in("crm_question_id", crmQuestionIds);
+  if (error) throw dbError(error);
+  const twins = (data ?? []) as { objective_id: number | null; topic_id: number | null }[];
+  if (twins.length === 0) return { twinCount: 0, targetCounts: [] };
+  const targets = (["objective_id", "topic_id"] as const).flatMap((column) => {
+    const id = twins[0][column];
+    return id === null ? [] : [{ column, id }];
+  });
+  const targetCounts = await Promise.all(
+    targets.map(async ({ column, id }) => {
+      const { count, error: countError } = await db
+        .from("mini_test_questions")
+        .select("id", { count: "exact", head: true })
+        .eq("active", true)
+        .eq("program", program)
+        .eq(column, id);
+      if (countError) throw dbError(countError);
+      return count ?? 0;
+    }),
+  );
+  return { twinCount: twins.length, targetCounts };
 }
 
 /** Panelde satırı olan (etkin ya da pasif) soruların CRM kimlikleri: "hiç aktarılmamış" ile "geri alınmış" ayrımı. */

@@ -5,6 +5,7 @@ import { HttpError, dbError, type StaffContext } from "@/lib/api/server";
 import { isWellFormedBody, questionContentHash, type QuestionBody, type QuestionDifficulty, type QuestionProgram } from "@/lib/domain/question-pool/rules";
 import { questionAutoCheckIssues } from "@/lib/domain/question-pool/auto-check";
 import { matchPoolObjective, resolvePoolSubject } from "@/lib/domain/question-pool/objective-match";
+import { REPEAT_PATTERN_ISSUE, isRepeatPattern } from "@/lib/domain/question-pool/repeat-pattern";
 import { variantGroupOf } from "@/lib/domain/question-pool/variant-group";
 import { aigTopicId } from "@/lib/domain/question-pool/aig-topic-map";
 import { OSYM_OBJECTIVE_MAP } from "@/lib/domain/question-pool/osym-objective-map";
@@ -30,6 +31,7 @@ import {
   deactivateEdorasMiniTestQuestion,
   fetchAll,
   findEdorasObjectiveCandidates,
+  getEdorasActiveTwinState,
   getEdorasMiniTestQuestionTopic,
   listEdorasActiveMiniTestTopics,
   listEdorasMiniTestCrmQuestionIds,
@@ -543,6 +545,28 @@ async function undoAutoApproval(id: string): Promise<void> {
   if (error) throw error;
 }
 
+type RepeatCheckRow = Pick<PoolRow, "id" | "source" | "program" | "objective_code" | "model">;
+
+/**
+ * Aynı kalıp ve kazanım kodundan panelde etkin soru var mı (`isRepeatPattern`). Etkinliğe panelden bakılır: tekrar diye
+ * kapatılan sorular CRM'de onaylı görünmeye devam eder. Okunamazsa hata fırlatır; soru onaylanmaz, sonra yeniden denenir.
+ */
+async function isRepeatOfActiveQuestion(row: RepeatCheckRow): Promise<boolean> {
+  if (row.source !== "AIG" || !row.objective_code) return false;
+  const { data, error } = await getSupabaseAdminClient()
+    .from("crm_question_pool")
+    .select("id")
+    .eq("source", "AIG")
+    .eq("status", "APPROVED")
+    .eq("program", row.program)
+    .eq("model", row.model)
+    .eq("objective_code", row.objective_code)
+    .neq("id", row.id);
+  if (error) throw dbError(error);
+  const ids = ((data ?? []) as { id: string }[]).map((twin) => twin.id);
+  return isRepeatPattern(await getEdorasActiveTwinState(ids, row.program));
+}
+
 export async function applyQuestionAiReviews(
   batch: AiReviewBatch,
   flags: AutoDecisionFlags = readAutoDecisionFlags(process.env)
@@ -552,11 +576,21 @@ export async function applyQuestionAiReviews(
   for (const reviewed of batch.results) {
     let item = reviewed;
     try {
-      // Mekanik kontrol karardan ÖNCE: açıklaması yanlış şıkkı gösteren ya da formülü bozuk soru kendiliğinden onaylanmaz.
+      // Mekanik kontrol karardan ÖNCE: açıklaması yanlış şıkkı gösteren, formülü bozuk ya da havuzdaki bir kalıbın
+      // tekrarı olan soru kendiliğinden onaylanmaz.
       if (reviewed.verdict === "ONAY") {
-        const { data: row, error: bodyError } = await admin.from("crm_question_pool").select("body").eq("id", reviewed.id).maybeSingle();
+        const { data: row, error: bodyError } = await admin
+          .from("crm_question_pool")
+          .select("id, source, program, objective_code, model, body")
+          .eq("id", reviewed.id)
+          .maybeSingle();
         if (bodyError) throw bodyError;
-        if (row) item = withAutoCheck(reviewed, questionAutoCheckIssues((row as { body: QuestionBody }).body));
+        if (row) {
+          const question = row as RepeatCheckRow & { body: QuestionBody };
+          const issues = questionAutoCheckIssues(question.body);
+          if (await isRepeatOfActiveQuestion(question)) issues.push(REPEAT_PATTERN_ISSUE);
+          item = withAutoCheck(reviewed, issues);
+        }
       }
       const { data, error } = await admin
         .from("crm_question_pool")
@@ -727,6 +761,7 @@ export async function retryUntransferredQuestions(
         continue;
       }
       if (questionAutoCheckIssues(row.body).length > 0) continue; // mekanik kontrolden geçemeyen soru insanda kalır
+      if (await isRepeatOfActiveQuestion(row)) continue; // havuzdaki kalıbın tekrarı insanda kalır
       const decided = await decideCore(id, { decision: "APPROVED", review_note: null }, { kind: "ai", model: row.ai_model ?? "bilinmiyor" });
       if (decided.panelTransfer === "transferred") result.autoApproved++;
       else {

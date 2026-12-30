@@ -396,10 +396,10 @@ export function buildAdRows(input: {
     );
 }
 
-/** Etkin ama dünün harcaması girilmemiş reklamlar: eksik gün öneriyi yanıltır. */
+/** Etkin ama dünün harcaması girilmemiş öğrenci reklamları: eksik gün öneriyi yanıltır (model kurum reklamına bakmaz). */
 export function missingDayArms(ads: readonly GrowthAdRow[], today: string): GrowthAdRow[] {
   const yesterday = addDays(today, -1);
-  return ads.filter((r) => r.arm.active && (r.arm.startedOn ?? "") <= yesterday && (r.lastDay ?? "") < yesterday);
+  return ads.filter((r) => r.arm.active && r.arm.audience === "student" && (r.arm.startedOn ?? "") <= yesterday && (r.lastDay ?? "") < yesterday);
 }
 
 /** Sayfanın tek cümlelik önerisi. */

@@ -252,7 +252,7 @@ describe("model girdisi ve reklam tablosu", () => {
     expect(rows[0]).toMatchObject({ spendKurus: 16_000, clicks: 50, impressions: 2000, lastDay: "2026-12-28", exactSignups: 1, probableSignups: 1 });
     expect(rows[1]).toMatchObject({ result: null, exactSignups: 1 });
     expect(rows[2]).toMatchObject({ lastDay: null, spendKurus: 0 });
-    expect(missingDayArms(rows, TODAY).map((r) => r.arm.id)).toEqual(["ig", "okul"]);
+    expect(missingDayArms(rows, TODAY).map((r) => r.arm.id)).toEqual(["ig"]);
     expect(missingDayArms(rows, "2026-12-29")).toEqual([]);
   });
 });
